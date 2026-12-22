@@ -32,6 +32,8 @@ By MarchBeta2087, 2026.12.22
 
 完全可以！本设定许可证为 [CC0](LICENSE)。
 
+另外，设定中教务系统的“GNU Affero 通用公共许可证第三版或后续版本”只是设定描述，并不会传染本项目及下游项目。
+
 ## Q5：为什么我搜不到 `qunxingmiddle/qunxing-aas`？（或者：为什么我搜到 `qunxingmiddle/qunxing-aas` 是其他东西？）
 
 这是架空设定，不要当真，与任何真实同名项目无关。
