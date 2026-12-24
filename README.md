@@ -2,7 +2,7 @@
 
 By MarchBeta2087, 2026.12.24
 
-Version 1.1
+Version 1.1.0
 
 [MarchBeta2087/qunxing-middle](https://github.com/MarchBeta2087/qunxing-middle)
 
