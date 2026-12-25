@@ -1,8 +1,8 @@
 # 群星中学设定 README
 
-By MarchBeta2087, 2026.12.24, v1.1.1
+By MarchBeta2087, 2026.12.26, v1.2.0
 
-[MarchBeta2087/qunxing-middle](https://github.com/MarchBeta2087/qunxing-middle)
+链接：[MarchBeta2087/qunxing-middle](https://github.com/MarchBeta2087/qunxing-middle)
 
 ## Q1：这是什么？
 
@@ -12,7 +12,7 @@ By MarchBeta2087, 2026.12.24, v1.1.1
 
 从青龙国的省级行政区划的顺序和数量来看，还真能跟中国对得上，不过需要说明的是：
 
-本项目绝大部分内容（包括但不限于地名、区划、机构、数据）均为虚构，与现实中任何国家、地区、机构无关，不代表作者对现实政治的立场或主张。
+本项目绝大部分内容（包括但不限于地名、区划、机构、数据）均为虚构，与现实中任何国家、地区、机构无关，不代表作者对现实政治的立场或主张。省级行政区映射表详见 [mapping/provinces.md](mapping/provinces.md)，东溟省各地级市映射表详见 [mapping/prefecture-level-37.md](mapping/prefecture-level-37.md)。
 
 当然，本设定中的京都市，并非指日本的京都市，这一点需要注意。
 
@@ -32,7 +32,7 @@ By MarchBeta2087, 2026.12.24, v1.1.1
 
 完全可以！本设定许可证为 [CC0](LICENSE)。
 
-另外，设定中教务系统的“GNU Affero 通用公共许可证第三版或后续版本”只是设定描述，并不会传染本项目及下游项目。
+另外，设定中教务系统的“GNU Affero 通用公共许可证第三版或后续版本”只是设定描述，并不会直接对本项目及其下游项目产生影响。
 
 ## Q5：为什么我搜不到 `qunxingmiddle/qunxing-aas`？（或者：为什么我搜到 `qunxingmiddle/qunxing-aas` 是其他东西？）
 
