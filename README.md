@@ -1,6 +1,6 @@
 # 群星中学设定 README
 
-By MarchBeta2087, 2026.12.26, v1.2.0
+By MarchBeta2087, 2026.12.26, v2.0.0
 
 链接：[MarchBeta2087/qunxing-middle](https://github.com/MarchBeta2087/qunxing-middle)
 
@@ -12,7 +12,11 @@ By MarchBeta2087, 2026.12.26, v1.2.0
 
 从青龙国的省级行政区划的顺序和数量来看，还真能跟中国对得上，不过需要说明的是：
 
-本项目绝大部分内容（包括但不限于地名、区划、机构、数据）均为虚构，与现实中任何国家、地区、机构无关，不代表作者对现实政治的立场或主张。省级行政区映射表详见 [mapping/provinces.md](mapping/provinces.md)，东溟省各地级市映射表详见 [mapping/prefecture-level-37.md](mapping/prefecture-level-37.md)。
+本项目绝大部分内容（包括但不限于地名、区划、机构、数据）均为虚构，与现实中任何国家、地区、机构无关，不代表作者对现实政治的立场或主张。
+
+省级行政区映射表详见 [mapping/provinces.md](mapping/provinces.md)。
+
+东溟省各地级市映射表详见 [mapping/prefecture-level-37.md](mapping/prefecture-level-37.md)，37对应的是中国的山东省（设定中东溟省）。
 
 当然，本设定中的京都市，并非指日本的京都市，这一点需要注意。
 
@@ -33,6 +37,14 @@ By MarchBeta2087, 2026.12.26, v1.2.0
 完全可以！本设定许可证为 [CC0](LICENSE)。
 
 另外，设定中教务系统的“GNU Affero 通用公共许可证第三版或后续版本”只是设定描述，并不会直接对本项目及其下游项目产生影响。
+
+关于如何贡献，详见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+
+## Q4.1：为什么选择CC0？
+
+CC0属于公有领域让渡，任何人都可以基于本设定创作各种衍生作品，且可以为自己的作品选择各种许可证。
+
+例如，甲基于本设定创作了一部小说，许可证为CC BY-NC 4.0；乙基于本设定创作了动画短片，许可证为CC BY-SA 4.0；丙将本设定与某开放世界游戏的世界观相结合，创作了一系列漫画，并按照这款开放世界游戏的常见二次创作要求发布。
 
 ## Q5：为什么我搜不到 `qunxingmiddle/qunxing-aas`？（或者：为什么我搜到 `qunxingmiddle/qunxing-aas` 是其他东西？）
 
