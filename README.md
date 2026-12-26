@@ -1,6 +1,6 @@
 # 群星中学设定 README
 
-By MarchBeta2087, 2026.12.26, v2.0.1
+By MarchBeta2087, 2026.12.27, v3.0.0
 
 链接：[MarchBeta2087/qunxing-middle](https://github.com/MarchBeta2087/qunxing-middle)
 
