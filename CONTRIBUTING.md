@@ -52,7 +52,7 @@
 
 本仓库提供无第三方依赖的一致性校验脚本，改动数据表或正文声明后请在本地运行：
 
-```powershell
+```sh
 node tools/check-consistency.mjs
 ```
 
@@ -68,11 +68,11 @@ node tools/check-consistency.mjs
 
 如需确认脚本本身仍然有效（确实能发现问题，而不是静默通过），可运行反向测试：
 
-```powershell
-pwsh -NoProfile -File tools/selftest.ps1
+```sh
+node tools/self-test.mjs
 ```
 
-它会在临时目录中复制文档并逐项植入错误，要求脚本全部捕获。
+它只依赖 Node，跨平台可用；会在系统临时目录中复制文档并逐项植入 24 类错误，要求校验脚本全部捕获，且不会改动工作区的任何文件。
 
 ## 提交 Pull Request 的流程
 

@@ -14,7 +14,12 @@ import { readFileSync, existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+// 仓库根目录：默认取脚本所在目录的上一级，因此不含任何绝对路径，
+// 任何人、任何平台 clone 后都能直接运行。QX_ROOT 仅用于 tools/self-test.mjs
+// 把检查指向临时副本，普通贡献者不需要设置它。
+const here = fileURLToPath(import.meta.url);
+const root = resolve(process.env.QX_ROOT ? resolve(process.env.QX_ROOT) : resolve(dirname(here), ".."));
+const isMain = process.argv[1] ? resolve(process.argv[1]) === here : false;
 const errors = [];
 const warnings = [];
 const fail = (file, msg) => errors.push(`  ✗ ${file} — ${msg}`);
@@ -613,17 +618,22 @@ for (const { rel, text } of Object.values(src)) {
 
 /* ------------------------------ 输出 ------------------------------ */
 
-console.log("群星中学设定仓库一致性校验");
-console.log(`检查文件：${Object.values(src).map((s) => s.rel).join(", ")}`);
-if (warnings.length) {
-  console.log(`\n提示 ${warnings.length} 条：`);
-  console.log(warnings.slice(0, 40).join("\n"));
-  if (warnings.length > 40) console.log(`  …另有 ${warnings.length - 40} 条`);
+export { errors, warnings, root };
+
+if (isMain) {
+  console.log("群星中学设定仓库一致性校验");
+  console.log(`仓库根目录：${root}`);
+  console.log(`检查文件：${Object.values(src).map((s) => s.rel).join(", ")}`);
+  if (warnings.length) {
+    console.log(`\n提示 ${warnings.length} 条：`);
+    console.log(warnings.slice(0, 40).join("\n"));
+    if (warnings.length > 40) console.log(`  …另有 ${warnings.length - 40} 条`);
+  }
+  if (errors.length) {
+    console.log(`\n错误 ${errors.length} 条：`);
+    console.log(errors.join("\n"));
+    console.log("\n校验未通过。");
+    process.exit(1);
+  }
+  console.log(`\n校验通过（0 错误，${warnings.length} 提示）。`);
 }
-if (errors.length) {
-  console.log(`\n错误 ${errors.length} 条：`);
-  console.log(errors.join("\n"));
-  console.log("\n校验未通过。");
-  process.exit(1);
-}
-console.log(`\n校验通过（0 错误，${warnings.length} 提示）。`);

@@ -23,3 +23,6 @@ jobs:
 
       - name: 运行无依赖校验脚本
         run: node tools/check-consistency.mjs
+
+      - name: 反向测试校验脚本本身（防止假绿灯）
+        run: node tools/self-test.mjs
