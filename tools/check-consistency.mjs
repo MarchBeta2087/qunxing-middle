@@ -425,8 +425,31 @@ if (q) {
   } else if (clubs.length) warn(files.qunxing, "正文未给出解体社团分裂数量的加总算式");
   if (clubs.some((c) => !/^103年/.test(c.dissolve))) fail(files.qunxing, "正文称四大社团均解体于103年，但存在其他年份的解体记录");
   const sameDay = clubs.filter((c, i, a) => a.findIndex((x) => x.dissolve === c.dissolve) === i);
-  if (!/在同一天宣布解体/.test(clubPara) && sameDay.length < clubs.length) {
-    warn(files.qunxing, "存在同日解体的社团但未说明“同一天”");
+  // 逐对检查：表格化的解体日期若有重合，正文必须点名“在同一天宣布解体”；反之正文若这样写，日期必须真的重合
+  const pairs = [];
+  for (let i = 0; i < clubs.length; i++) {
+    for (let j = i + 1; j < clubs.length; j++) {
+      if (clubs[i].dissolve === clubs[j].dissolve) pairs.push([clubs[i], clubs[j]]);
+    }
+  }
+  for (const [a, b] of pairs) {
+    const claim = `${a.name}与${b.name}在同一天宣布解体`;
+    const claimR = `${b.name}与${a.name}在同一天宣布解体`;
+    if (!clubPara.includes(claim) && !clubPara.includes(claimR)) {
+      warn(files.qunxing, `${a.name}与${b.name}的解体日期同为 ${a.dissolve}，但正文未点明“在同一天宣布解体”`);
+    }
+  }
+  // 用已知社团名构造正则：不能简单排除“年月日”，否则“日语社”这类含日字的社团名会被过滤掉
+  const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const names = clubs.map((c) => esc(c.name));
+  const claimRe = names.length
+    ? new RegExp(`(${names.join("|")})与(${names.join("|")})在同一天宣布解体`, "g")
+    : null;
+  for (const m of claimRe ? [...clubPara.matchAll(claimRe)] : []) {
+    const a = clubs.find((c) => c.name === m[1]);
+    const b = clubs.find((c) => c.name === m[2]);
+    if (!a || !b) { fail(files.qunxing, `正文称“${m[1]}与${m[2]}在同一天宣布解体”，但两者不在已记录的解体社团之列`); continue; }
+    if (a.dissolve !== b.dissolve) fail(files.qunxing, `正文称${a.name}与${b.name}同一天解体，实际分别为 ${a.dissolve} 与 ${b.dissolve}`);
   }
   const totalClubs = /共有([\d,]+)个社团/.exec(clubPara);
   if (!totalClubs) fail(files.qunxing, "社团章节未声明在册社团总数");
