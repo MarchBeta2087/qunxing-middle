@@ -26,6 +26,7 @@ const DOCS = [
   "mapping/provinces.md",
   "mapping/prefecture-level-37.md",
   "LICENSE",
+  "docs/release-notes/v3.1.0.md",
 ];
 
 /** 每类植入错误：find 命中数必须 ≥1，否则视为用例失效 */
@@ -54,6 +55,7 @@ const CASES = [
   { n: "README 丢失许可证边界说明", f: "README.md", find: /第 4\(a\)、4\(c\) 条/, to: "LICENSE", kw: "许可证边界说明" },
   { n: "README 术语漂移", f: "README.md", find: /公有领域让渡/g, to: "公有领域贡献", kw: "公有领域让渡" },
   { n: "CONTRIBUTING 丢失 LICENSE 链接", f: "CONTRIBUTING.md", find: /\[CC0 1\.0\]\(LICENSE\)/, to: "CC0 1.0", kw: "LICENSE 的链接" },
+  { n: "发布说明的相对链接失效", f: "docs/release-notes/v3.1.0.md", find: /\.\.\/\.\.\/LICENSE/, to: "../../LICENSEE", kw: "不存在" },
 ];
 
 const work = mkdtempSync(join(tmpdir(), "qunxing-selftest-"));
@@ -67,9 +69,10 @@ const runChecker = async (tag) => {
 };
 
 try {
-  mkdirSync(join(work, "mapping"), { recursive: true });
   for (const f of DOCS) {
-    cpSync(join(repoRoot, f), join(work, f));
+    const dest = join(work, f);
+    mkdirSync(dirname(dest), { recursive: true });
+    cpSync(join(repoRoot, f), dest);
   }
 
   // 基线：未植入错误时必须 0 错误，否则说明副本或脚本本身有问题

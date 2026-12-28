@@ -117,6 +117,7 @@ const files = {
   prefectures: "mapping/prefecture-level-37.md",
   changelog: "CHANGELOG.md",
   license: "LICENSE",
+  releaseNotes: "docs/release-notes/v3.1.0.md",
 };
 
 const src = {};

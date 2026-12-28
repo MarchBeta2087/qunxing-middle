@@ -72,7 +72,7 @@ node tools/check-consistency.mjs
 node tools/self-test.mjs
 ```
 
-它只依赖 Node，跨平台可用；会在系统临时目录中复制文档并逐项植入 24 类错误，要求校验脚本全部捕获，且不会改动工作区的任何文件。
+它只依赖 Node，跨平台可用；会在系统临时目录中复制文档，按 `tools/self-test.mjs` 里的 `CASES` 清单逐项植入错误并要求校验脚本全部捕获，同时断言“植入前基线 0 错误”与“复原后复查 0 错误”。它不会改动工作区的任何文件。
 
 ## 提交 Pull Request 的流程
 
@@ -83,6 +83,22 @@ node tools/self-test.mjs
 5. 提交 Pull Request，等待维护者审阅。
 
 维护者可能会要求补充依据、拆分 PR 或调整表述。维护者保留合并与否的裁量权。
+
+## 发布与版本记录
+
+合并进 `main` 之后，由维护者完成三件事：
+
+1. 核对并补全 `CHANGELOG.md` 中该版本的条目；
+2. 在 `docs/release-notes/` 下新增 `vX.Y.Z.md`，作为 GitHub Release 的正文来源；
+3. 在合并提交上打 tag 并发布：
+
+```sh
+git tag -a vX.Y.Z -m "vX.Y.Z"
+git push origin vX.Y.Z
+gh release create vX.Y.Z --title vX.Y.Z --notes-file docs/release-notes/vX.Y.Z.md
+```
+
+贡献者通常不必改这两处。如果你的 PR 新增了用户可见的设定内容，在 PR 描述里写清要点即可，由维护者整理进上述两个文件。
 
 ## 提交 Issue
 

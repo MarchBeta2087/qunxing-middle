@@ -11,6 +11,7 @@ By MarchBeta2087, 2026.12.28, v3.1.0
 - 省级行政区映射表：[mapping/provinces.md](mapping/provinces.md)
 - 东溟省地级市映射表：[mapping/prefecture-level-37.md](mapping/prefecture-level-37.md)
 - 版本变更记录：[CHANGELOG.md](CHANGELOG.md)
+- 版本发布说明（GitHub Release 正文来源）：[v3.1.0](docs/release-notes/v3.1.0.md)
 - 贡献指南：[CONTRIBUTING.md](CONTRIBUTING.md)
 
 ## Q1：这是什么？
