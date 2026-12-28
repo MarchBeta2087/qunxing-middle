@@ -31,6 +31,13 @@ $cases = @(
   @{ n = "教学楼数量不一致";   f = "qunxing.md"; a = '每个年段各被拆成14栋教学楼（因此总共有42栋教学楼）'; b = '每个年段各被拆成13栋教学楼（因此总共有42栋教学楼）'; k = "栋" },
   @{ n = "行尾空白";           f = "qunxing.md"; a = '## 教务系统'; b = '## 教务系统   '; k = "行尾空白" }
   @{ n = "同日解体声明失效";   f = "qunxing.md"; a = '103年5月26日，日语社解体'; b = '103年5月27日，日语社解体'; k = "同一天解体" }
+  @{ n = "LICENSE首行被改";    f = "LICENSE"; a = 'Creative Commons CC0 1\.0 Universal \(CC-0\)'; b = 'Creative Commons CC0 (CC-0)'; k = "首行应声明" },
+  @{ n = "LICENSE 缺整节";     f = "LICENSE"; a = '3\. Public License Fallback'; b = '3. Public License'; k = "疑为节选文本" },
+  @{ n = "README 丢边界说明";  f = "README.md"; a = '第 4\(a\)、4\(c\) 条'; b = "LICENSE"; k = "许可证边界说明" },
+  @{ n = "术语漂移贡献/让渡";  f = "README.md"; a = '公有领域让渡'; b = '公有领域贡献'; k = "公有领域让渡" },
+  @{ n = "CONTRIBUTING丢链接"; f = "CONTRIBUTING.md"; a = '\[CC0 1\.0\]\(LICENSE\)'; b = 'CC0 1.0'; k = "LICENSE 的链接" }
+  @{ n = "目录缩进层级错误";   f = "qunxing.md"; a = '    - \[社团解体\]\(#社团解体\)'; b = '  - [社团解体](#社团解体)'; k = "缩进为第" },
+  @{ n = "目录漏列章节";       f = "qunxing.md"; a = '- \[交通\]\(#交通\)\r?\n'; b = ''; k = "未列入目录" }
 )
 
 $fail = 0

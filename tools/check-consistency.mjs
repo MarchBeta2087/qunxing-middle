@@ -76,7 +76,7 @@ function sectionsOf(text) {
   const lines = text.split("\n");
   const out = [];
   lines.forEach((l, i) => {
-    const m = /^(#{2,3})\s+(.*)$/.exec(l);
+    const m = /^(#{1,6})\s+(.*)$/.exec(l);
     if (m) out.push({ level: m[1].length, title: m[2].trim(), line: i + 1 });
   });
   return out.map((s, i) => {
@@ -111,6 +111,7 @@ const files = {
   provinces: "mapping/provinces.md",
   prefectures: "mapping/prefecture-level-37.md",
   changelog: "CHANGELOG.md",
+  license: "LICENSE",
 };
 
 const src = {};
@@ -542,17 +543,24 @@ if (sa && gradeTotals) {
 
 for (const { rel, text } of Object.values(src)) {
   const headings = sectionsOf(text).map((s) => ghAnchor(s.title));
-  const toc = /## 目录\n([\s\S]*?)\n\n##/.exec(text);
+  const secs = sectionsOf(text);
+  const levelOf = new Map(secs.map((s) => [ghAnchor(s.title), s.level]));
+  const toc = /## 目录\n([\s\S]*?)\n\n#{1,6} /.exec(text);
   if (toc) {
-    const items = [...toc[1].matchAll(/^-\s*\[(.+?)\]\(#(.+?)\)/gm)].map((m) => ({ title: m[1], anchor: m[2] }));
-    const nested = [...toc[1].matchAll(/^\s+-\s*\[(.+?)\]\(#(.+?)\)/gm)];
-    const declaredH = sectionsOf(text).filter((s) => s.title !== "目录");
-    if (items.length + nested.length < declaredH.length) {
-      warn(rel, `目录仅列出 ${items.length + nested.length} 项，正文有 ${declaredH.length} 个章节标题`);
-    }
+    // 目录条目按缩进层级校验（此前只查顶层条目，子条目被漏过）
+    const items = [...toc[1].matchAll(/^( *)- \[(.+?)\]\(#(.+?)\)/gm)].map((m) => ({
+      depth: Math.floor(m[1].length / 2), title: m[2], anchor: m[3],
+    }));
     for (const it of items) {
-      if (!headings.includes(it.anchor)) fail(rel, `目录锚点 #${it.anchor} 没有对应的章节标题`);
+      const lvl = levelOf.get(it.anchor);
+      if (lvl === undefined) { fail(rel, `目录锚点 #${it.anchor} 没有对应的章节标题`); continue; }
       if (ghAnchor(it.title) !== it.anchor) fail(rel, `目录项“${it.title}”的锚点应为 #${ghAnchor(it.title)}，实际为 #${it.anchor}`);
+      if (lvl - 1 !== it.depth) fail(rel, `目录项“${it.title}”缩进为第 ${it.depth + 1} 层，但对应标题是 H${lvl}`);
+    }
+    const listed = new Set(items.map((i) => i.anchor));
+    for (const s of secs) {
+      const a = ghAnchor(s.title);
+      if (!listed.has(a)) fail(rel, `章节“${s.title}”（第 ${s.line} 行）未列入目录`);
     }
   }
   for (const m of text.matchAll(/\[([^\]]+)\]\(([^)\s]+)\)/g)) {
@@ -572,6 +580,34 @@ for (const { rel, text } of Object.values(src)) {
         fail(rel, `链接 ${target} 的锚点 #${anchor} 在 ${pathPart} 中不存在`);
       }
     }
+  }
+}
+
+/* --------------------- 6. 许可证表述一致性 --------------------- */
+
+{
+  const lic = src.license;
+  if (lic) {
+    const first = lic.text.split("\n")[0];
+    if (!/CC0 1\.0 Universal/.test(first)) fail(files.license, `首行应声明 CC0 1.0 Universal，实际为 “${first}”`);
+    for (const part of ["Statement of Purpose", "2. Waiver", "3. Public License Fallback", "4. Limitations and Disclaimers"]) {
+      if (!lic.text.includes(part)) fail(files.license, `缺少 CC0 1.0 原文的“${part}”一节，疑为节选文本`);
+    }
+  }
+  for (const key of ["readme", "contributing"]) {
+    const f = src[key];
+    if (!f) continue;
+    if (!/CC0 1\.0/.test(f.text)) fail(f.rel, "未写明许可证版本（应出现“CC0 1.0”）");
+    if (!/\]\(LICENSE\)/.test(f.text)) fail(f.rel, "缺少指向 LICENSE 的链接");
+  }
+  const rd = src.readme;
+  if (rd) {
+    for (const kw of ["只是设定描述", "不可撤销", "第 4(a)"]) {
+      if (!rd.text.includes(kw)) fail(rd.rel, `README 缺少许可证边界说明“${kw}”（AGPL 仅为设定描述、CC0 放弃不可撤销、不授予商标专利权）`);
+    }
+  }
+  for (const { rel, text } of Object.values(src)) {
+    if (/公有领域贡献/.test(text)) fail(rel, "术语应统一为“公有领域让渡”");
   }
 }
 
