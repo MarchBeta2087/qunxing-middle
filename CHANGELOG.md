@@ -16,6 +16,7 @@
 - `qunxing.md`：文档开头新增目录。
 - 新增本文件 `CHANGELOG.md`，回溯 v1.1.0 起的版本变更。
 - 新增 `.gitattributes`，固定文本文件在仓库内以 LF 存储。
+- 新增 `.gitignore`，忽略 `.local/` 本地会话状态与常见的操作系统、编辑器产物。
 - 新增 `tools/check-consistency.mjs` 与 `.github/workflows/docs-check.yml`：校验表格结构、标点、跨表数据一致性与链接。
 
 ### 变更
