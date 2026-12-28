@@ -1,0 +1,136 @@
+#!/usr/bin/env node
+// 反向测试：向文档副本逐项植入错误，确认 tools/check-consistency.mjs 确实能捕获。
+//
+// 用法：node tools/self-test.mjs
+//
+// 为什么需要它：校验器一旦因为解析失败（表头改名、正则不匹配、编码差异）而“什么都没检查”，
+// 结果同样是“0 错误”，CI 就会变成假绿灯。本脚本只操作临时目录中的副本，
+// 不修改工作区任何文件；不依赖 PowerShell，任何装有 Node 的平台都可运行。
+
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const repoRoot = resolve(here, "..");
+const checkerUrl = pathToFileURL(join(here, "check-consistency.mjs")).href;
+
+// 校验脚本会读取的文件（与 check-consistency.mjs 的 files 表一致）
+const DOCS = [
+  "qunxing.md",
+  "README.md",
+  "CONTRIBUTING.md",
+  "student_amount.md",
+  "CHANGELOG.md",
+  "mapping/provinces.md",
+  "mapping/prefecture-level-37.md",
+  "LICENSE",
+  "docs/release-notes/v3.1.0.md",
+];
+
+/** 每类植入错误：find 命中数必须 ≥1，否则视为用例失效 */
+const CASES = [
+  { n: "投资表两个数值挤进一格", f: "qunxing.md", find: /\| 103 \| 57\.31 \| 1-9月已投，全年预计68\.24 \|/, to: "| 103 | 57.31(1-9月已投)68.24(全年预计总量) | |", kw: "无法辨读" },
+  { n: "投资表合计与逐年不符", f: "qunxing.md", find: /\| 98-103年合计 \| 235\.25/, to: "| 98-103年合计 | 235.20", kw: "逐年相加" },
+  { n: "省级表某格人数被改", f: "qunxing.md", find: /\| 京都市\(京\) \| 82 \|/, to: "| 京都市(京) | 83 |", kw: "原籍省级表" },
+  { n: "占比表百分比算错", f: "qunxing.md", find: /98\.69%/g, to: "98.70%", kw: "应为" },
+  { n: "占比列缺百分号", f: "qunxing.md", find: /98\.69% \| 53\.93%/, to: "98.69 | 53.93", kw: "百分号" },
+  { n: "正文占比与表格不符", f: "qunxing.md", find: /名高中生大约 41\.89%/, to: "名高中生大约 42.89%", kw: "重新计算" },
+  { n: "四连破折号回潮", f: "qunxing.md", find: /历史上第二大的社团是动漫社/, to: "历史上第二大社团————动漫社", kw: "破折号" },
+  { n: "投资章节缺截止日期", f: "qunxing.md", find: /数据截止至103年9月30日。其中103年/, to: "数据说明。其中103年", kw: "截止日期" },
+  { n: "社团分裂数量算式不符", f: "qunxing.md", find: /分裂出82个新社团（29 \+ 23 \+ 18 \+ 12）/, to: "分裂出90个新社团（29 + 23 + 18 + 12）", kw: "但" },
+  { n: "同日解体声明与日期矛盾", f: "qunxing.md", find: /103年5月26日，日语社解体/, to: "103年5月27日，日语社解体", kw: "同一天解体" },
+  { n: "删除反刷题说明", f: "qunxing.md", find: /反刷题/g, to: "题海战术", kw: "反刷题" },
+  { n: "地级表名称与映射表不符", f: "qunxing.md", find: /\| 蓬溟市 \| 18554/, to: "| 蓬莱市 | 18554", kw: "名称或顺序不一致" },
+  { n: "教学楼数量前后矛盾", f: "qunxing.md", find: /每个年段各被拆成14栋教学楼（因此总共有42栋教学楼）/, to: "每个年段各被拆成13栋教学楼（因此总共有42栋教学楼）", kw: "栋" },
+  { n: "目录锚点写错", f: "qunxing.md", find: /\[投资\]\(#投资\)/, to: "[投资](#투资)", kw: "锚点" },
+  { n: "目录缩进层级不符", f: "qunxing.md", find: / {4}- \[社团解体\]\(#社团解体\)/, to: "  - [社团解体](#社团解体)", kw: "缩进为第" },
+  { n: "目录漏列章节", f: "qunxing.md", find: /- \[交通\]\(#交通\)\r?\n/, to: "", kw: "未列入目录" },
+  { n: "文档行尾空白", f: "qunxing.md", find: /^## 教务系统$/m, to: "## 教务系统   ", kw: "行尾空白" },
+  { n: "各班人数表行合计不符", f: "student_amount.md", find: /\| 106 \/ 000 \| 266 \|/, to: "| 106 / 000 | 267 |", kw: "行合计" },
+  { n: "毕业生表分数段不单调", f: "qunxing.md", find: /\| 98 \| 101 \| 35412 \| 33816 \| 16932 \| 2316 \| 185 \|/, to: "| 98 | 101 | 35412 | 33816 | 16932 | 2316 | 2400 |", kw: "单调性" },
+  { n: "LICENSE 首行不再是 CC0 1.0", f: "LICENSE", find: /^Creative Commons CC0 1\.0 Universal \(CC-0\)/m, to: "Creative Commons CC0 (CC-0)", kw: "首行应声明" },
+  { n: "LICENSE 被替换为节选文本", f: "LICENSE", find: /3\. Public License Fallback/, to: "3. Public License", kw: "疑为节选文本" },
+  { n: "README 丢失许可证边界说明", f: "README.md", find: /第 4\(a\)、4\(c\) 条/, to: "LICENSE", kw: "许可证边界说明" },
+  { n: "README 术语漂移", f: "README.md", find: /公有领域让渡/g, to: "公有领域贡献", kw: "公有领域让渡" },
+  { n: "CONTRIBUTING 丢失 LICENSE 链接", f: "CONTRIBUTING.md", find: /\[CC0 1\.0\]\(LICENSE\)/, to: "CC0 1.0", kw: "LICENSE 的链接" },
+  { n: "发布说明的相对链接失效", f: "docs/release-notes/v3.1.0.md", find: /\.\.\/\.\.\/LICENSE/, to: "../../LICENSEE", kw: "不存在" },
+];
+
+const work = mkdtempSync(join(tmpdir(), "qunxing-selftest-"));
+const results = [];
+let failed = 0;
+
+const runChecker = async (tag) => {
+  process.env.QX_ROOT = work;
+  const mod = await import(`${checkerUrl}?case=${encodeURIComponent(tag)}`);
+  return mod.errors;
+};
+
+try {
+  for (const f of DOCS) {
+    const dest = join(work, f);
+    mkdirSync(dirname(dest), { recursive: true });
+    cpSync(join(repoRoot, f), dest);
+  }
+
+  // 基线：未植入错误时必须 0 错误，否则说明副本或脚本本身有问题
+  const baseline = await runChecker("baseline");
+  if (baseline.length) {
+    failed++;
+    results.push({ ok: false, n: "基线（无植入）", msg: `本应 0 错误，实际 ${baseline.length} 条` });
+  } else {
+    results.push({ ok: true, n: "基线（无植入）", msg: "0 错误" });
+  }
+
+/** 把副本中所有文档复原为工作区内容：否则上一个用例的植入会残留，
+ *  既让“报出 N 条错误”失真，也可能凭残留错误冒充本用例的命中结果 */
+const restoreAll = () => {
+  for (const f of DOCS) writeFileSync(join(work, f), readFileSync(join(repoRoot, f), "utf8"));
+};
+
+  for (const [i, c] of CASES.entries()) {
+    const target = join(work, c.f);
+    restoreAll();
+    const orig = readFileSync(target, "utf8");
+    const hits = (orig.match(c.find) ?? []).length;
+    if (!hits) {
+      failed++;
+      results.push({ ok: false, n: c.n, msg: "植入模式未命中，用例本身已失效" });
+      continue;
+    }
+    writeFileSync(target, orig.replace(c.find, c.to));
+    const errs = await runChecker(String(i));
+    const hit = errs.filter((e) => e.includes(c.kw));
+    if (errs.length && hit.length) {
+      results.push({ ok: true, n: c.n, msg: `${errs.length} 条错误，命中“${c.kw}”` });
+    } else {
+      failed++;
+      results.push({
+        ok: false,
+        n: c.n,
+        msg: errs.length ? `仅报出：${errs[0].slice(0, 60)}` : "未报任何错误（假绿灯）",
+      });
+    }
+  }
+
+  restoreAll();
+  const after = await runChecker("after");
+  results.push(
+    after.length
+      ? { ok: false, n: "复原后复查", msg: `本应 0 错误，实际 ${after.length} 条` }
+      : { ok: true, n: "复原后复查", msg: "副本已复原，0 错误" }
+  );
+  if (after.length) failed++;
+} finally {
+  rmSync(work, { recursive: true, force: true });
+  delete process.env.QX_ROOT;
+}
+
+const pad = (s, w) => s + " ".repeat(Math.max(0, w - [...s].reduce((a, ch) => a + (/[\u4e00-\u9fff—「」《》（）：；、。？！，”.．]/.test(ch) ? 2 : 1), 0)));
+console.log("校验器反向测试（临时副本，不改动工作区）");
+console.log(`仓库根目录：${repoRoot}`);
+for (const r of results) console.log(`${r.ok ? "PASS " : "FAIL "} ${pad(r.n, 26)} ${r.msg}`);
+console.log(`\n共 ${results.length} 项，未捕获 ${failed} 项。`);
+process.exit(failed ? 1 : 0);

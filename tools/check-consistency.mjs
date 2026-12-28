@@ -1,0 +1,640 @@
+#!/usr/bin/env node
+// 群星中学设定仓库一致性校验（无第三方依赖）
+//
+// 用法：node tools/check-consistency.mjs
+//
+// 校验范围：
+//   1. Markdown 表格结构与数值可辨读性（列数一致、单元格不混排多个数值、无残缺句子）
+//   2. 标点与文本卫生（四连破折号、行尾空白、结尾换行、半角括号包裹中文）
+//   3. 跨表数据一致性（年段表 / 原籍省级表 / 原籍地级表 / 毕业生表 / 占比表 / 投资表 / 各班人数表）
+//   4. 正文声明与表格推导值一致（总数、占比、极值班级、社团分裂数量、目录锚点、相对链接）
+// 该脚本不修改任何文件，只报告问题。
+
+import { readFileSync, existsSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+// 仓库根目录：默认取脚本所在目录的上一级，因此不含任何绝对路径，
+// 任何人、任何平台 clone 后都能直接运行。QX_ROOT 仅用于 tools/self-test.mjs
+// 把检查指向临时副本，普通贡献者不需要设置它。
+const here = fileURLToPath(import.meta.url);
+const root = resolve(process.env.QX_ROOT ? resolve(process.env.QX_ROOT) : resolve(dirname(here), ".."));
+const isMain = process.argv[1] ? resolve(process.argv[1]) === here : false;
+const errors = [];
+const warnings = [];
+const fail = (file, msg) => errors.push(`  ✗ ${file} — ${msg}`);
+const warn = (file, msg) => warnings.push(`  ! ${file} — ${msg}`);
+
+const read = (rel) => {
+  const p = resolve(root, rel);
+  if (!existsSync(p)) {
+    errors.push(`  ✗ ${rel} — 文件不存在`);
+    return null;
+  }
+  return readFileSync(p, "utf8").replace(/\r\n/g, "\n");
+};
+
+// 解析表格/正文中的数值：容忍千分位、空格、百分号与“约”
+const N = (s) => Number(String(s).replace(/[,，\s%约]/g, ""));
+const finite = (...vals) => vals.every((v) => Number.isFinite(v));
+const round2 = (x) => Math.round(x * 100) / 100;
+const near = (a, b, tol = 0.005) => Math.abs(a - b) <= tol;
+
+/* ---------------------------- Markdown 解析 ---------------------------- */
+
+const splitRow = (line) =>
+  line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
+const isSep = (cells) => cells.length > 0 && cells.every((c) => /^:?-{2,}:?$/.test(c));
+
+function tablesOf(text) {
+  const lines = text.split("\n");
+  const blocks = [];
+  let cur = null;
+  lines.forEach((l, i) => {
+    if (l.trim().startsWith("|")) {
+      cur = cur || { line: i + 1, rows: [] };
+      cur.rows.push({ line: i + 1, cells: splitRow(l) });
+    } else if (cur) {
+      blocks.push(cur);
+      cur = null;
+    }
+  });
+  if (cur) blocks.push(cur);
+  return blocks.map((b) => ({
+    line: b.line,
+    raw: b.rows,
+    header: b.rows[0].cells,
+    body: b.rows.slice(isSep(b.rows[1]?.cells ?? []) ? 2 : 1).map((r) => r.cells),
+  }));
+}
+
+function pickTable(tables, test, label, file) {
+  const found = tables.filter(test);
+  if (found.length !== 1) {
+    fail(file, `应当恰好有 1 张${label}表，实际找到 ${found.length} 张`);
+    return null;
+  }
+  return found[0];
+}
+
+function sectionsOf(text) {
+  const lines = text.split("\n");
+  const out = [];
+  lines.forEach((l, i) => {
+    const m = /^(#{1,6})\s+(.*)$/.exec(l);
+    if (m) out.push({ level: m[1].length, title: m[2].trim(), line: i + 1 });
+  });
+  return out.map((s, i) => {
+    // 章节体截止到下一个同级或更高级标题，使 H2 章节包含其 H3 子节
+    let end = lines.length;
+    for (let j = s.line; j < lines.length; j++) {
+      const m = /^(#{1,6})\s+/.exec(lines[j]);
+      if (m && m[1].length <= s.level) { end = j; break; }
+    }
+    return { ...s, body: lines.slice(s.line, end).join("\n") };
+  });
+}
+
+// 取指定标题下的正文（含子标题）
+const section = (text, title) => sectionsOf(text).find((s) => s.title === title)?.body ?? "";
+
+// GitHub 锚点规则：转小写、去标点（保留字母/数字/空格/连字符/下划线）、空格转连字符
+const ghAnchor = (heading) =>
+  heading
+    .toLowerCase()
+    .replace(/[^\p{Letter}\p{Number}\s_-]/gu, "")
+    .trim()
+    .replace(/\s+/g, "-");
+
+/* ------------------------ 1. 表格结构与可读性 ------------------------ */
+
+const files = {
+  qunxing: "qunxing.md",
+  readme: "README.md",
+  contributing: "CONTRIBUTING.md",
+  student: "student_amount.md",
+  provinces: "mapping/provinces.md",
+  prefectures: "mapping/prefecture-level-37.md",
+  changelog: "CHANGELOG.md",
+  license: "LICENSE",
+  releaseNotes: "docs/release-notes/v3.1.0.md",
+};
+
+const src = {};
+for (const [k, rel] of Object.entries(files)) {
+  const t = read(rel);
+  if (t === null) continue;
+  src[k] = { rel, text: t };
+}
+
+for (const { rel, text } of Object.values(src)) {
+  for (const t of tablesOf(text)) {
+    const n = t.header.length;
+    t.raw.forEach((r, i) => {
+      if (r.cells.length !== n) {
+        fail(rel, `第 ${r.line} 行表格列数为 ${r.cells.length}，与表头 ${n} 列不一致`);
+      }
+    });
+    // 单元格内混排多个数值：形如 “57.31(1-9月已投)68.24” —— 右括号后紧跟数字
+    t.body.forEach((cells, i) => {
+      cells.forEach((c) => {
+        if (/\)\s*\d/.test(c)) {
+          fail(rel, `表格（${t.header.join(" | ")}）第 ${i + 1} 行单元格 “${c}” 把多个数值挤在一起，无法辨读`);
+        }
+        if (/—{3,}/.test(c)) {
+          fail(rel, `表格第 ${i + 1} 行出现 ${"—".repeat((c.match(/—+/g) || [""])[0].length)}，应使用规范破折号“——”`);
+        }
+      });
+    });
+  }
+}
+
+/* --------------------------- 2. 文本卫生 --------------------------- */
+
+for (const { rel, text } of Object.values(src)) {
+  if (!text.endsWith("\n")) fail(rel, "文件末尾缺少换行");
+  const halfWidth = [];
+  text.split("\n").forEach((l, i) => {
+    if (/[ \t]+$/.test(l)) fail(rel, `第 ${i + 1} 行有行尾空白`);
+    if (/\t/.test(l)) warn(rel, `第 ${i + 1} 行含制表符`);
+    if (/—{3,}/.test(l)) fail(rel, `第 ${i + 1} 行使用四连破折号“${(l.match(/—+/g) || [""])[0]}”，中文破折号应为两个“——”`);
+    if (/[一-鿿]\(/.test(l) || /\)[一-鿿]/.test(l)) halfWidth.push(i + 1);
+    if (/[，。；、]\s{2,}[一-鿿]/.test(l)) warn(rel, `第 ${i + 1} 行标点后有多余空格`);
+  });
+  if (halfWidth.length) {
+    warn(rel, `${halfWidth.length} 行半角括号紧邻中文（如第 ${halfWidth.slice(0, 6).join("、")} 行），全文以全角“（）”为主，属历史遗留风格`);
+  }
+}
+
+/* ----------------------- 3. 数据一致性（qunxing） ----------------------- */
+
+const q = src.qunxing;
+const qTables = q ? tablesOf(q.text) : [];
+const studentGradYear = (grade) => {
+  const m = new RegExp(`${grade}毕业年份为(\\d{3})年`).exec(src.student?.text ?? "");
+  return m ? N(m[1]) : null;
+};
+
+let gradeTotals = null; // { 高一: {classes, students, max:{cls,num}, min:{cls,num}} }
+let provinceRows = null;
+let cityRows = null;
+let gradRows = null; // 毕业生表
+let ratioRows = null; // 占比表
+let investRows = null;
+
+if (q) {
+  const gradeTable = pickTable(qTables, (t) => t.header[0] === "年段", "年段统计", files.qunxing);
+  if (gradeTable) {
+    gradeTotals = {};
+    for (const r of gradeTable.body) {
+      const grade = /^(高[一二三])/.exec(r[0])?.[1];
+      if (!grade) { fail(files.qunxing, `年段表首列无法解析：${r[0]}`); continue; }
+      const max = /(\d+)[)）]?班，(\d+)人/.exec(r[3]);
+      const min = /(\d+)[)）]?班，(\d+)人/.exec(r[4]);
+      gradeTotals[grade] = {
+        classes: N(r[1]),
+        students: N(r[2]),
+        max: max ? { cls: N(max[1]), num: N(max[2]) } : null,
+        min: min ? { cls: N(min[1]), num: N(min[2]) } : null,
+        enroll: /（(\d+)年入学）/.exec(r[0])?.[1] ? N(/（(\d+)年入学）/.exec(r[0])[1]) : null,
+      };
+      if (!max || !min) fail(files.qunxing, `年段表 ${r[0]} 的极值班级格式异常`);
+      if (max && min && max[2] <= min[2]) fail(files.qunxing, `年段表 ${r[0]} 最多班级人数不大于最少班级人数`);
+    }
+    const declaredTotal = /学生总数\s*`?([\d,]+)`?\s*名/.exec(q.text);
+    const sum = Object.values(gradeTotals).reduce((a, b) => a + b.students, 0);
+    if (!declaredTotal) fail(files.qunxing, "正文缺少“学生总数 …… 名”的总数声明");
+    else if (N(declaredTotal[1]) !== sum) fail(files.qunxing, `正文学生总数 ${declaredTotal[1]} ≠ 年段表合计 ${sum}`);
+    const cls = Object.values(gradeTotals).reduce((a, b) => a + b.classes, 0);
+    if (cls !== 588) warn(files.qunxing, `三个年段班级合计为 ${cls}，与“42 栋教学楼 × 14 班”= 588 需一致`);
+    for (const [g, v] of Object.entries(gradeTotals)) {
+      if (v.enroll && v.enroll + 3 !== studentGradYear(g)) {
+        fail(files.qunxing, `${g}（${v.enroll}年入学）与 student_amount.md 的毕业年份映射不一致`);
+      }
+    }
+  }
+
+  const provTable = pickTable(qTables, (t) => /^省级行政区/.test(t.header[0] ?? ""), "原籍省级", files.qunxing);
+  if (provTable) {
+    provinceRows = provTable.body.map((r) => ({
+      name: r[0].replace(/[(（].*$/, "").trim(),
+      vals: [N(r[1]), N(r[2]), N(r[3])],
+    }));
+    provinceRows.forEach((r) => {
+      if (!finite(...r.vals)) fail(files.qunxing, `原籍省级表 ${r.name} 行存在无法解析的数值`);
+    });
+    const order = ["高一", "高二", "高三"];
+    order.forEach((g, i) => {
+      const s = provinceRows.reduce((a, b) => a + b.vals[i], 0);
+      if (gradeTotals && s !== gradeTotals[g].students) {
+        fail(files.qunxing, `原籍省级表 ${g} 合计 ${s} ≠ 年段表 ${g} 学生总数 ${gradeTotals[g].students}`);
+      }
+    });
+    const dm = provinceRows.find((r) => r.name === "东溟省");
+    const cityTable = pickTable(qTables, (t) => /^地级市/.test(t.header[0] ?? ""), "原籍地级", files.qunxing);
+    if (cityTable) {
+      cityRows = cityTable.body.map((r) => ({ name: r[0], vals: [N(r[1]), N(r[2]), N(r[3])] }));
+      cityRows.forEach((r) => {
+        if (!finite(...r.vals)) fail(files.qunxing, `原籍地级表 ${r.name} 行存在无法解析的数值`);
+      });
+      if (dm) {
+        for (let i = 0; i < 3; i++) {
+          const s = cityRows.reduce((a, b) => a + b.vals[i], 0);
+          if (s !== dm.vals[i]) fail(files.qunxing, `原籍地级表第 ${i + 1} 列合计 ${s} ≠ 省级表东溟省 ${dm.vals[i]}`);
+        }
+      }
+      const t = src.provinces;
+      if (t) {
+        const names = tablesOf(t.text)[0]?.body.map((r) => r[0]) ?? [];
+        if (names.join() !== provinceRows.map((r) => r.name).join()) {
+          fail(files.qunxing, `原籍省级表与 ${files.provinces} 的名称或顺序不一致`);
+        }
+      }
+      const p = src.prefectures;
+      if (p) {
+        const names = tablesOf(p.text)[0]?.body.map((r) => r[0]) ?? [];
+        if (names.join() !== cityRows.map((r) => r.name).join()) {
+          fail(files.qunxing, `原籍地级表与 ${files.prefectures} 的名称或顺序不一致`);
+        }
+        if (!/^#\s*地级行政区映射表-东溟省/m.test(p.text)) fail(files.prefectures, "文件标题未标明“东溟省”，与 README 说明不一致");
+      }
+    }
+  }
+
+  const gradTable = pickTable(qTables, (t) => t.header[0] === "入学年份", "毕业生与高考成绩", files.qunxing);
+  if (gradTable) {
+    gradRows = gradTable.body.map((r) => ({
+      enroll: N(r[0]), grad: N(r[1]), total: N(r[2]), s550: N(r[3]), s600: N(r[4]), s650: N(r[5]), s680: N(r[6]),
+    }));
+    for (const g of gradRows) {
+      if (!finite(g.enroll, g.grad, g.total, g.s550, g.s600, g.s650, g.s680)) {
+        fail(files.qunxing, `毕业生表 ${g.grad}届 存在无法解析的数值`);
+        continue;
+      }
+      if (g.enroll + 3 !== g.grad) fail(files.qunxing, `毕业生表 ${g.enroll}年入学应对应 ${g.enroll + 3}年毕业，表中为 ${g.grad}`);
+      if (!(g.s550 >= g.s600 && g.s600 >= g.s650 && g.s650 >= g.s680 && g.s680 <= g.total)) {
+        fail(files.qunxing, `毕业生表 ${g.grad}届 分数段人数不满足累计口径的单调性`);
+      }
+    }
+  }
+
+  const ratioTable = pickTable(qTables, (t) => /^届别/.test(t.header[0] ?? ""), "高考占比", files.qunxing);
+  if (ratioTable && gradRows) {
+    ratioRows = ratioTable.body.map((r) => ({
+      grad: N(r[0].replace(/届/, "")), total: N(r[1]),
+      p550: N(r[2]), p600: N(r[3]), p650: N(r[4]), p680: N(r[5]), mode: r[6],
+    }));
+    ratioTable.body.forEach((r, i) => {
+      [2, 3, 4, 5].forEach((c) => {
+        if (!/^\d+\.\d{2}%$/.test(r[c] ?? "")) {
+          fail(files.qunxing, `占比表第 ${i + 1} 行第 ${c - 1} 个占比列应写作两位小数加百分号（如 98.69%），实际为 “${r[c]}”`);
+        }
+      });
+    });
+    for (const row of ratioRows) {
+      if (!finite(row.total, row.p550, row.p600, row.p650, row.p680)) {
+        fail(files.qunxing, `占比表 ${row.grad}届 存在无法解析的数值（占比列须写作“NN.NN%”）`);
+        continue;
+      }
+      const g = gradRows.find((x) => x.grad === row.grad);
+      if (!g) { fail(files.qunxing, `占比表 ${row.grad}届 在毕业生表中不存在`); continue; }
+      if (g.total !== row.total) fail(files.qunxing, `占比表 ${row.grad}届 毕业生数量 ${row.total} ≠ 毕业生表 ${g.total}`);
+      for (const [k, v] of [["p550", "s550"], ["p600", "s600"], ["p650", "s650"], ["p680", "s680"]]) {
+        const calc = round2((g[v] / g.total) * 100);
+        if (Math.abs(calc - row[k]) > 0.005) {
+          fail(files.qunxing, `占比表 ${row.grad}届 ${k.slice(1)} 写作 ${row[k]}%，按 ${g[v]}/${g.total} 应为 ${calc}%`);
+        }
+      }
+    }
+    const modes = new Set(ratioRows.map((r) => r.mode));
+    if (modes.size > 1) {
+      // 一旦引入两种命题口径，正文必须保留对改革目的与选科模式不变的说
+      const reform = section(q.text, "学生和班级");
+      for (const kw of ["反刷题", "6选3", "命题结构", "位次"]) {
+        if (!reform.includes(kw)) fail(files.qunxing, `占比表存在 ${modes.size} 种命题口径，但正文缺少“${kw}”的说明`);
+      }
+      const firstNew = ratioRows.find((r) => /新/.test(r.mode));
+      if (firstNew && firstNew.grad !== Math.max(...ratioRows.map((r) => r.grad))) {
+        fail(files.qunxing, "占比表中新命题口径应对应最近一届，实际不是");
+      }
+    }
+  }
+
+  const investTable = pickTable(qTables, (t) => /追加投资金额/.test(t.header.join("")), "追加投资", files.qunxing);
+  if (investTable) {
+    const rows = investTable.body.map((r) => ({ year: r[0], v: N(r[1]), note: r[2] ?? "" }));
+    rows.forEach((r) => {
+      if (!finite(r.v)) fail(files.qunxing, `投资表 ${r.year} 行金额无法解析：${r.v}`);
+    });
+    const yearly = rows.filter((r) => /^(9|10)\d$/.test(r.year));
+    const totalRow = rows.find((r) => /合计/.test(r.year));
+    const cumRow = rows.find((r) => /累计/.test(r.year));
+    const sum = round2(yearly.reduce((a, b) => a + b.v, 0));
+    investRows = yearly;
+    if (!totalRow) fail(files.qunxing, "追加投资表缺少合计行");
+    else if (Math.abs(N(totalRow.v) - sum) > 0.005) fail(files.qunxing, `追加投资合计写作 ${totalRow.v}，逐年相加为 ${sum}`);
+    const build = /历时四年多，共耗费(\d+)亿元/.exec(q.text);
+    if (!build) fail(files.qunxing, "正文未写明建造投入金额（应为“共耗费350亿元”且建造工期为“四年多”）");
+    else if (cumRow) {
+      const calc = round2(N(build[1]) + sum);
+      if (Math.abs(N(cumRow.v) - calc) > 0.005) fail(files.qunxing, `累计总投入写作 ${cumRow.v}，按 ${build[1]} + ${sum} 应为 ${calc}`);
+    } else fail(files.qunxing, "追加投资表缺少累计总投入行");
+    const investSection = section(q.text, "投资");
+    const note = /注：/.test(investSection);
+    if (!note) fail(files.qunxing, "投资章节缺少“注：”说明块");
+    if (!/截止至\s*103年9月30日/.test(investSection)) fail(files.qunxing, "投资章节未注明数据截止日期（CONTRIBUTING 规范 2）");
+    for (const r of yearly) if (!/^\d\d\.\d\d$/.test(String(r.v))) warn(files.qunxing, `投资表 ${r.year} 年数值格式与其他行不一致：${r.v}`);
+  }
+
+  // 布局：建筑面积与总建面、教室面积、容积率、占地换算
+  const layout = section(q.text, "布局");
+  if (layout) {
+    const zones = [...layout.matchAll(/^- (\S+?)位于.*?(?:建筑面积总共为|总建筑面积)([\d.]+)万平方米/gm)].map((m) => ({
+      name: m[1], area: N(m[2]),
+    }));
+    const declaredAll = /建筑面积([\d.]+)万平方米/.exec(layout.split("\n")[1] ?? "");
+    if (zones.length === 6) {
+      const s = zones.reduce((a, b) => a + b.area, 0);
+      if (declaredAll && Math.abs(s - N(declaredAll[1])) > 0.001) {
+        fail(files.qunxing, `六个分区建筑面积合计 ${s} 万平方米 ≠ 正文声明 ${declaredAll[1]} 万平方米`);
+      }
+    } else warn(files.qunxing, `布局章节解析到 ${zones.length} 个分区的建筑面积，预期 6 个`);
+    const room = /每间教室长(\d+)米，宽(\d+)米，面积为(\d+)平方米/.exec(layout);
+    if (room && N(room[1]) * N(room[2]) !== N(room[3])) {
+      fail(files.qunxing, `教室面积声明 ${room[3]} 平方米 ≠ ${room[1]}×${room[2]}`);
+    }
+    for (const line of layout.split("\n")) {
+      const fsi = /容积率约([\d.]+)/.exec(line);
+      if (!fsi) continue;
+      const d1 = /南北[长宽](\d+)米/.exec(line);
+      const d2 = /东西[长宽](\d+)米/.exec(line);
+      const ba = /(?:建筑面积总共为|总建筑面积)([\d.]+)万平方米/.exec(line);
+      if (d1 && d2 && ba) {
+        const calc = round2((N(ba[1]) * 10000) / (N(d1[1]) * N(d2[1])));
+        if (Math.abs(calc - N(fsi[1])) > 0.005) fail(files.qunxing, `${line.slice(2, 8)}容积率写作 ${fsi[1]}，按 ${ba[1]}万/${N(d1[1]) * N(d2[1])} 应为 ${calc}`);
+      }
+    }
+    const site = /占地面积为([\d,]+)亩（([\d.]+)平方公里，或者([\d.]+)万平方米）/ .exec(q.text);
+    if (site) {
+      const m2 = N(site[3]) * 10000;
+      if (Math.abs(m2 / (10000 / 15) - N(site[1])) > 1) fail(files.qunxing, `占地 ${site[1]} 亩与 ${site[3]} 万平方米换算不一致`);
+      const len = /南北长([\d.]+)公里，东西宽([\d.]+)公里/.exec(q.text);
+      if (len && Math.abs(N(len[1]) * N(len[2]) - N(site[2])) > 0.001) fail(files.qunxing, `南北×东西 = ${len[1]}×${len[2]} ≠ ${site[2]} 平方公里`);
+    } else fail(files.qunxing, "未能解析占地/建筑面积声明");
+  }
+
+  // 学号规则示例
+  const idRules = [...q.text.matchAll(/他的学号是\s*`(\d{9})`|他的学号就是\s*`(\d{9})`|他的学号是\s*`(\d{9})`/g)];
+  for (const m of idRules) {
+    const v = m[1] ?? m[2] ?? m[3];
+    if (v.length !== 9) fail(files.qunxing, `学号示例 ${v} 不是 9 位`);
+  }
+  if (!/1班至196班分别映射到\s*`301`\s*至\s*`496`/.test(q.text)) warn(files.qunxing, "插班映射区间未使用“1班至196班 → 301 至 496”的标准表述");
+  if (gradeTotals && gradeTotals.高一 && !new RegExp(`1班至${gradeTotals.高一.classes}班分别映射`).test(q.text)) {
+    fail(files.qunxing, `学号规则中的插班上限与年段表班级数 ${gradeTotals.高一.classes} 不一致`);
+  }
+
+  // 正文占比声明
+  const ratioPara = q.text.split("\n").find((l) => l.includes("占整个蓬溟市"));
+  if (ratioPara) {
+    let last = null;
+    for (const clause of ratioPara.split(/[，；。]/)) {
+      const nums = [...clause.matchAll(/`([\d,]+)`\s*名/g)].map((m) => N(m[1]));
+      const pct = /大约\s*([\d.]+)%/.exec(clause);
+      if (pct && nums.length) {
+        const den = nums[0];
+        if (last) {
+          const calc = round2((last / den) * 100);
+          if (Math.abs(calc - N(pct[1])) > 0.005) {
+            fail(files.qunxing, `正文“${last}/${den}”写作 ${pct[1]}%，重新计算为 ${calc}%`);
+          }
+        } else warn(files.qunxing, "占比声明缺少分子，无法校验");
+      } else if (nums.length) last = nums[0];
+    }
+  } else fail(files.qunxing, "未找到占蓬溟市/东溟省比例的正文段落");
+
+  // 社团解体
+  const clubPara = section(q.text, "社团");
+  const clubs = [...clubPara.matchAll(/^历史上(?:最|第[一二三四五六七八九十]+)大的社团是(.+?)，最高曾达到([\d,]+)名成员（(\d+年\d+月\d+日)）。(\d+年\d+月\d+日)，(.+?)解体，.*?等(\d+)个社团。/gm)]
+    .map((m) => ({ name: m[1], peak: N(m[2]), peakDate: m[3], dissolve: m[4], split: N(m[6]) }));
+  if (clubs.length < 4) fail(files.qunxing, `仅解析到 ${clubs.length} 条“历史上第N大的社团”记录，预期至少 4 条`);
+  for (let i = 1; i < clubs.length; i++) {
+    if (clubs[i].peak >= clubs[i - 1].peak) {
+      fail(files.qunxing, `社团历史排名与成员峰值不一致：${clubs[i].name}(${clubs[i].peak}) 不小于 ${clubs[i - 1].name}(${clubs[i - 1].peak})`);
+    }
+  }
+  const claim = /直接分裂出(\d+)个新社团（([\d +]+)）/.exec(clubPara);
+  if (claim) {
+    const parts = claim[2].split("+").map((x) => N(x));
+    const s = parts.reduce((a, b) => a + b, 0);
+    if (s !== N(claim[1])) fail(files.qunxing, `正文称分裂出 ${claim[1]} 个社团，但 ${claim[2].replace(/ /g, "")} = ${s}`);
+    if (parts.length !== clubs.length) warn(files.qunxing, `社团分裂数量列举 ${parts.length} 项，与已记录解体社团 ${clubs.length} 个不一致`);
+  } else if (clubs.length) warn(files.qunxing, "正文未给出解体社团分裂数量的加总算式");
+  if (clubs.some((c) => !/^103年/.test(c.dissolve))) fail(files.qunxing, "正文称四大社团均解体于103年，但存在其他年份的解体记录");
+  const sameDay = clubs.filter((c, i, a) => a.findIndex((x) => x.dissolve === c.dissolve) === i);
+  // 逐对检查：表格化的解体日期若有重合，正文必须点名“在同一天宣布解体”；反之正文若这样写，日期必须真的重合
+  const pairs = [];
+  for (let i = 0; i < clubs.length; i++) {
+    for (let j = i + 1; j < clubs.length; j++) {
+      if (clubs[i].dissolve === clubs[j].dissolve) pairs.push([clubs[i], clubs[j]]);
+    }
+  }
+  for (const [a, b] of pairs) {
+    const claim = `${a.name}与${b.name}在同一天宣布解体`;
+    const claimR = `${b.name}与${a.name}在同一天宣布解体`;
+    if (!clubPara.includes(claim) && !clubPara.includes(claimR)) {
+      warn(files.qunxing, `${a.name}与${b.name}的解体日期同为 ${a.dissolve}，但正文未点明“在同一天宣布解体”`);
+    }
+  }
+  // 用已知社团名构造正则：不能简单排除“年月日”，否则“日语社”这类含日字的社团名会被过滤掉
+  const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const names = clubs.map((c) => esc(c.name));
+  const claimRe = names.length
+    ? new RegExp(`(${names.join("|")})与(${names.join("|")})在同一天宣布解体`, "g")
+    : null;
+  for (const m of claimRe ? [...clubPara.matchAll(claimRe)] : []) {
+    const a = clubs.find((c) => c.name === m[1]);
+    const b = clubs.find((c) => c.name === m[2]);
+    if (!a || !b) { fail(files.qunxing, `正文称“${m[1]}与${m[2]}在同一天宣布解体”，但两者不在已记录的解体社团之列`); continue; }
+    if (a.dissolve !== b.dissolve) fail(files.qunxing, `正文称${a.name}与${b.name}同一天解体，实际分别为 ${a.dissolve} 与 ${b.dissolve}`);
+  }
+  const totalClubs = /共有([\d,]+)个社团/.exec(clubPara);
+  if (!totalClubs) fail(files.qunxing, "社团章节未声明在册社团总数");
+  else if (!/已经包含历次社团解体之后分裂新成立的社团/.test(clubPara) && !/已包含历次社团解体/.test(clubPara)) {
+    fail(files.qunxing, "在册社团总数未说明是否包含解体后分裂出的社团");
+  }
+  for (const c of clubs) {
+    if (!new RegExp(`${c.name}解体`).test(clubPara)) fail(files.qunxing, `${c.name} 的解体记录缺少“解体”表述`);
+  }
+
+  // 教学楼数量：42 栋 = 3 年段 × 14 栋
+  const b = /每个年段各被拆成(\d+)栋教学楼（因此总共有(\d+)栋教学楼）/.exec(q.text);
+  const zoneBuild = /拥有(\d+)栋教学楼/.exec(q.text);
+  if (b && zoneBuild) {
+    if (N(b[1]) * 3 !== N(b[2])) fail(files.qunxing, `${b[1]} 栋/年段 × 3 年段 ≠ ${b[2]} 栋`);
+    if (N(b[2]) !== N(zoneBuild[1])) fail(files.qunxing, `教学楼总数 ${b[2]} 与布局章节的 ${zoneBuild[1]} 不一致`);
+    if (gradeTotals && N(b[1]) * 14 !== gradeTotals.高一.classes) {
+      fail(files.qunxing, `${b[1]} 栋 × 每栋 14 班 ≠ 年段班级数 ${gradeTotals.高一.classes}`);
+    }
+  } else warn(files.qunxing, "未找到教学楼数量与年段拆分的对应表述");
+}
+
+/* --------------------- 4. student_amount.md 全量校验 --------------------- */
+
+const sa = src.student;
+if (sa && gradeTotals) {
+  const t = tablesOf(sa.text)[0];
+  if (!t || !/^毕业年份\s*\/\s*IDX$/.test(t.header[0])) fail(files.student, "首表表头应为“毕业年份 / IDX”");
+  else {
+    const offs = t.header.slice(1, 15).map((h) => N(h.replace("+", "")));
+    if (offs.some((o, i) => o !== i + 1)) fail(files.student, "列偏移量应为 +01 至 +14 连续");
+    const byYear = {};
+    for (const r of t.body) {
+      const m = /^(\d{3})\s*\/\s*(\d{3})$/.exec(r[0]);
+      if (!m) { fail(files.student, `行头无法解析：${r[0]}`); continue; }
+      const [_, year, idx] = [, m[1], N(m[2])];
+      const vals = r.slice(1, 15).map(N);
+      const claimed = N(r[15]);
+      if (vals.length !== 14 || vals.some((v) => !Number.isFinite(v))) fail(files.student, `${r[0]} 存在非数值单元格`);
+      const s = vals.reduce((a, b) => a + b, 0);
+      if (s !== claimed) fail(files.student, `${r[0]} 行合计 ${s} ≠ 本组学生数量 ${claimed}`);
+      byYear[year] = byYear[year] || [];
+      vals.forEach((v, i) => byYear[year].push({ cls: idx + offs[i], num: v }));
+    }
+    // 毕业年份与年段映射（来自本文件“注”）
+    const noteMap = [...sa.text.matchAll(/(高[一二三])毕业年份为(\d{3})年/g)];
+    if (noteMap.length !== 3) fail(files.student, "注释未完整给出三个年段的毕业年份");
+    for (const m of noteMap) {
+      const grade = m[1], year = N(m[2]);
+      const cells = byYear[year] ?? [];
+      if (!cells.length) { fail(files.student, `缺少毕业年份 ${year} 的数据行`); continue; }
+      if (cells.length !== gradeTotals[grade].classes) {
+        fail(files.student, `毕业年份 ${year}（${grade}）共 ${cells.length} 个班级，与年段表 ${gradeTotals[grade].classes} 不一致`);
+      }
+      const total = cells.reduce((a, c) => a + c.num, 0);
+      if (total !== gradeTotals[grade].students) {
+        fail(files.student, `毕业年份 ${year}（${grade}）合计 ${total} ≠ 年段表 ${gradeTotals[grade].students}`);
+      }
+      const max = cells.reduce((a, c) => (c.num > a.num ? c : a));
+      const min = cells.reduce((a, c) => (c.num < a.num ? c : a));
+      if (gradeTotals[grade].max && (max.num !== gradeTotals[grade].max.num || max.cls !== gradeTotals[grade].max.cls)) {
+        fail(files.student, `${grade} 实际最多班级为 ${max.cls}班(${max.num})，与年段表声明的 ${gradeTotals[grade].max.cls}班(${gradeTotals[grade].max.num}) 不一致`);
+      }
+      if (gradeTotals[grade].min && (min.num !== gradeTotals[grade].min.num || min.cls !== gradeTotals[grade].min.cls)) {
+        fail(files.student, `${grade} 实际最少班级为 ${min.cls}班(${min.num})，与年段表声明的 ${gradeTotals[grade].min.cls}班(${gradeTotals[grade].min.num}) 不一致`);
+      }
+    }
+    // 毕业生年份分组与 qunxing.md 毕业生表对齐
+    if (gradRows) {
+      for (const g of gradRows) {
+        const cells = byYear[String(g.grad)] ?? [];
+        if (!cells.length) { fail(files.student, `缺少毕业年份 ${g.grad}（对应 ${g.enroll}年入学）的数据行`); continue; }
+        const total = cells.reduce((a, c) => a + c.num, 0);
+        if (total !== g.total) fail(files.student, `毕业年份 ${g.grad} 合计 ${total} ≠ 毕业生表的 ${g.total}`);
+      }
+    }
+    if (!/本表数据截止至\s*103年9月30日/.test(sa.text)) fail(files.student, "未注明本表数据截止日期");
+    // 查表示例：高二(56)班 = IDX 042 + 列 +14
+    const example = /高二\((\d+)\)班对应的IDX值是(\d+)，行头加数为\+(\d+)，查找可得.*?数量为(\d+)名/.exec(sa.text);
+    if (example) {
+      const [_, cls, idx, off, num] = [, N(example[1]), N(example[2]), N(example[3]), N(example[4])];
+      if (idx + off !== cls) fail(files.student, `查表示例 ${idx}+${off} ≠ ${cls} 班`);
+      const cell = (byYear["105"] ?? []).find((c) => c.cls === cls);
+      if (!cell || cell.num !== num) fail(files.student, `查表示例称 ${cls} 班为 ${num} 名，表中实际为 ${cell ? cell.num : "无此班级"}`);
+    } else warn(files.student, "未找到查表示例，无法校验查表方法说明");
+  }
+}
+
+/* ------------------------ 5. 目录锚点与链接 ------------------------ */
+
+for (const { rel, text } of Object.values(src)) {
+  const headings = sectionsOf(text).map((s) => ghAnchor(s.title));
+  const secs = sectionsOf(text);
+  const levelOf = new Map(secs.map((s) => [ghAnchor(s.title), s.level]));
+  const toc = /## 目录\n([\s\S]*?)\n\n#{1,6} /.exec(text);
+  if (toc) {
+    // 目录条目按缩进层级校验（此前只查顶层条目，子条目被漏过）
+    const items = [...toc[1].matchAll(/^( *)- \[(.+?)\]\(#(.+?)\)/gm)].map((m) => ({
+      depth: Math.floor(m[1].length / 2), title: m[2], anchor: m[3],
+    }));
+    for (const it of items) {
+      const lvl = levelOf.get(it.anchor);
+      if (lvl === undefined) { fail(rel, `目录锚点 #${it.anchor} 没有对应的章节标题`); continue; }
+      if (ghAnchor(it.title) !== it.anchor) fail(rel, `目录项“${it.title}”的锚点应为 #${ghAnchor(it.title)}，实际为 #${it.anchor}`);
+      if (lvl - 1 !== it.depth) fail(rel, `目录项“${it.title}”缩进为第 ${it.depth + 1} 层，但对应标题是 H${lvl}`);
+    }
+    const listed = new Set(items.map((i) => i.anchor));
+    for (const s of secs) {
+      const a = ghAnchor(s.title);
+      if (!listed.has(a)) fail(rel, `章节“${s.title}”（第 ${s.line} 行）未列入目录`);
+    }
+  }
+  for (const m of text.matchAll(/\[([^\]]+)\]\(([^)\s]+)\)/g)) {
+    const target = m[2];
+    if (/^https?:\/\//.test(target)) continue;
+    if (/^mailto:/.test(target)) continue;
+    const [pathPart, anchor] = target.split("#");
+    if (!pathPart) {
+      if (anchor && !headings.includes(anchor)) fail(rel, `同文件内锚点 #${anchor} 不存在`);
+      continue;
+    }
+    const abs = resolve(dirname(rel), pathPart);
+    if (!existsSync(abs)) { fail(rel, `链接目标 ${pathPart} 不存在`); continue; }
+    if (anchor && /\.(md|txt)$/i.test(pathPart)) {
+      const th = read(pathPart);
+      if (th && !sectionsOf(th).some((s) => ghAnchor(s.title) === anchor)) {
+        fail(rel, `链接 ${target} 的锚点 #${anchor} 在 ${pathPart} 中不存在`);
+      }
+    }
+  }
+}
+
+/* --------------------- 6. 许可证表述一致性 --------------------- */
+
+{
+  const lic = src.license;
+  if (lic) {
+    const first = lic.text.split("\n")[0];
+    if (!/CC0 1\.0 Universal/.test(first)) fail(files.license, `首行应声明 CC0 1.0 Universal，实际为 “${first}”`);
+    for (const part of ["Statement of Purpose", "2. Waiver", "3. Public License Fallback", "4. Limitations and Disclaimers"]) {
+      if (!lic.text.includes(part)) fail(files.license, `缺少 CC0 1.0 原文的“${part}”一节，疑为节选文本`);
+    }
+  }
+  for (const key of ["readme", "contributing"]) {
+    const f = src[key];
+    if (!f) continue;
+    if (!/CC0 1\.0/.test(f.text)) fail(f.rel, "未写明许可证版本（应出现“CC0 1.0”）");
+    if (!/\]\(LICENSE\)/.test(f.text)) fail(f.rel, "缺少指向 LICENSE 的链接");
+  }
+  const rd = src.readme;
+  if (rd) {
+    for (const kw of ["只是设定描述", "不可撤销", "第 4(a)"]) {
+      if (!rd.text.includes(kw)) fail(rd.rel, `README 缺少许可证边界说明“${kw}”（AGPL 仅为设定描述、CC0 放弃不可撤销、不授予商标专利权）`);
+    }
+  }
+  for (const { rel, text } of Object.values(src)) {
+    if (/公有领域贡献/.test(text)) fail(rel, "术语应统一为“公有领域让渡”");
+  }
+}
+
+/* ------------------------------ 输出 ------------------------------ */
+
+export { errors, warnings, root };
+
+if (isMain) {
+  console.log("群星中学设定仓库一致性校验");
+  console.log(`仓库根目录：${root}`);
+  console.log(`检查文件：${Object.values(src).map((s) => s.rel).join(", ")}`);
+  if (warnings.length) {
+    console.log(`\n提示 ${warnings.length} 条：`);
+    console.log(warnings.slice(0, 40).join("\n"));
+    if (warnings.length > 40) console.log(`  …另有 ${warnings.length - 40} 条`);
+  }
+  if (errors.length) {
+    console.log(`\n错误 ${errors.length} 条：`);
+    console.log(errors.join("\n"));
+    console.log("\n校验未通过。");
+    process.exit(1);
+  }
+  console.log(`\n校验通过（0 错误，${warnings.length} 提示）。`);
+}

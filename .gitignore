@@ -1,0 +1,9 @@
+# 本地会话与工具状态，不属于设定内容
+.local/
+
+# 操作系统与编辑器产物
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*~

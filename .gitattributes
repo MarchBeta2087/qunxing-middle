@@ -1,0 +1,16 @@
+* text=auto
+
+# 文档与配置一律按文本处理；仓库内以 LF 存储，Windows 检出时由 core.autocrlf 决定
+*.md    text
+*.yml   text
+*.yaml  text
+*.txt   text
+LICENSE text
+
+# 图片等二进制文件不做换行转换
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.svg binary
+*.webp binary

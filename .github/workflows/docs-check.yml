@@ -1,0 +1,28 @@
+name: 文档一致性校验
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  consistency:
+    name: 表格结构与数据一致性
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: 运行无依赖校验脚本
+        run: node tools/check-consistency.mjs
+
+      - name: 反向测试校验脚本本身（防止假绿灯）
+        run: node tools/self-test.mjs
