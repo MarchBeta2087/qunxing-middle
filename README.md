@@ -1,8 +1,17 @@
 # 群星中学设定 README
 
-By MarchBeta2087, 2026.12.27, v3.1.0
+By MarchBeta2087, 2026.12.28, v3.1.0
 
 链接：[MarchBeta2087/qunxing-middle](https://github.com/MarchBeta2087/qunxing-middle)
+
+## 文档索引
+
+- 设定正文：[qunxing.md](qunxing.md)
+- 各班学生数量一览：[student_amount.md](student_amount.md)
+- 省级行政区映射表：[mapping/provinces.md](mapping/provinces.md)
+- 东溟省地级市映射表：[mapping/prefecture-level-37.md](mapping/prefecture-level-37.md)
+- 版本变更记录：[CHANGELOG.md](CHANGELOG.md)
+- 贡献指南：[CONTRIBUTING.md](CONTRIBUTING.md)
 
 ## Q1：这是什么？
 
