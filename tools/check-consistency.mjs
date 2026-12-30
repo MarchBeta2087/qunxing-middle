@@ -153,8 +153,9 @@ const files = {
   changelog: "CHANGELOG.md",
   license: "LICENSE",
   toolsReadme: "tools/README.md",
-  releaseNotes: "docs/release-notes/v3.2.0.md",
-  releaseNotesPrev: "docs/release-notes/v3.1.0.md",
+  releaseNotes: "docs/release-notes/v3.3.0.md",
+  releaseNotesPrev: "docs/release-notes/v3.2.0.md",
+  releaseNotesPrev2: "docs/release-notes/v3.1.0.md",
 };
 
 const src = {};

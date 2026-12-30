@@ -35,6 +35,7 @@ const DOCS = [
   "tools/self-test.mjs",
   "docs/release-notes/v3.1.0.md",
   "docs/release-notes/v3.2.0.md",
+  "docs/release-notes/v3.3.0.md",
 ];
 
 /** 每类植入错误：find 命中数必须 ≥1，否则视为用例失效 */

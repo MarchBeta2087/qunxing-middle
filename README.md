@@ -1,6 +1,6 @@
 # 群星中学设定 README
 
-By MarchBeta2087, 2026.12.30, v3.2.0
+By MarchBeta2087, 2026.12.30, v3.3.0
 
 链接：[MarchBeta2087/qunxing-middle](https://github.com/MarchBeta2087/qunxing-middle)
 
@@ -11,7 +11,7 @@ By MarchBeta2087, 2026.12.30, v3.2.0
 - 省级行政区映射表：[mapping/provinces.md](mapping/provinces.md)
 - 东溟省地级市映射表：[mapping/prefecture-level-37.md](mapping/prefecture-level-37.md)
 - 版本变更记录：[CHANGELOG.md](CHANGELOG.md)
-- 版本发布说明（GitHub Release 正文来源）：[v3.2.0](docs/release-notes/v3.2.0.md)
+- 版本发布说明（GitHub Release 正文来源）：[v3.3.0](docs/release-notes/v3.3.0.md)
 - 校验工具与 AGPL-3.0-or-later 许可证说明：[tools/README.md](tools/README.md)
 - 贡献指南：[CONTRIBUTING.md](CONTRIBUTING.md)
 
@@ -43,13 +43,17 @@ By MarchBeta2087, 2026.12.30, v3.2.0
 
 当然，本项目侧重于公元21世纪背景的设定，并没有额外写出公元1930年及以前的历法用的是什么历法，这一点下游可以根据自己的想法自行补充，例如让公元1930年及以前的人们直接用公历，或者换成希伯来历。
 
+## Q3.1：C++93又是什么鬼？
+
+其实就是现实中的C++23。公元2023年换算到西敏纪元就是93年。
+
 ## Q4：我可以修改本设定吗？
 
 完全可以！除 `tools/` 目录外，本仓库的设定文本、文档与校验配置（包括 `qunxing.md`、`student_amount.md`、`mapping/`、`README.md`、`CONTRIBUTING.md`、`CHANGELOG.md`、`docs/`、`package.json`、`package-lock.json`、`.markdownlint.yml` 等）以 [CC0 1.0 Universal](LICENSE)（公有领域让渡）发布。
 
 许可证按目录区分：`tools/` 目录下的校验脚本与说明另以 [GNU Affero 通用公共许可证第三版或后续版本（AGPL-3.0-or-later）](tools/LICENSE) 发布，详见 [tools/README.md](tools/README.md)。`tools` 的 AGPL-3.0-or-later 许可证适用于该目录中受版权保护的代码、注释与文档，并不影响独立创作的设定文本：修改、续写或转载设定文本时，只要不把 `tools` 中的代码、注释或其他文本大段复制进设定（即不实质性复制 `tools` 中受版权保护的表达），设定仍然可以保持 CC0，无需遵守 AGPL。若确实大段复制了 `tools` 的文本，被复制的部分仍须遵守 AGPL-3.0-or-later，但这不会改变其余独立创作设定文本的 CC0 状态。
 
-另外，设定中教务系统的“GNU Affero 通用公共许可证第三版或后续版本”只是设定描述，不是对本项目真实工具或其下游项目的许可证声明。
+另外，设定中出现的教务系统、NyaCodeOven 等软件及其许可证表述（包括“GNU Affero 通用公共许可证第三版或后续版本”与“GNU AGPLv3+”）只是设定描述，不是对本项目真实工具或其下游项目的许可证声明。
 
 关于如何贡献，详见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
