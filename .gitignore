@@ -7,3 +7,6 @@ Thumbs.db
 desktop.ini
 *.swp
 *~
+
+# Node 开发依赖（仅用于 markdownlint 检查）
+node_modules/
