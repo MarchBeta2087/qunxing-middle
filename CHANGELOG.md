@@ -6,6 +6,38 @@
 - 下列日期均为公元（公历）日期；对应的西敏纪元 = 公元年份 − 1930，换算规则见 [README.md](README.md#q3西敏纪元又是什么玩意)。
 - 各版本的详细内容以该版本合并进 `main` 时的最终文本为准；分类参考 Keep a Changelog 格式。
 
+> **许可证范围提示**：自 v3.2.0 起，`tools/` 目录下的代码、注释与文档以 AGPL-3.0-or-later 授权，其余设定文本、文档与校验配置仍按 CC0 1.0 发布。下方 v3.2.0 之前的条目保留了当时的许可证表述，仅为历史记录；当前范围以 [README.md](README.md#q4我可以修改本设定吗) 与 [tools/README.md](tools/README.md) 为准。
+
+## [v3.2.0] - 2026-12-30
+
+### 新增
+
+- `qunxing.md`：**群星教务系统在其他学校**小节大幅扩写——保留截至 103 年 9 月 30 日来自 19 个省级行政区的 85 所学校（公办 62 所、民办 23 所）的统计口径，补充不同学段、办学类型学校的二次开发并不照搬群星全套功能的一般说明。
+- `qunxing.md`：新增清水小学案例的详细设定——学校位于千岭省天同市暮江县清水镇山区，学生多数来自低收入家庭，留守儿童比例较高；二次开发保留学籍、考勤、排课、成绩等基础模块，停用选科走班、社团报名、高考分数段分析等高中功能，并增加离线录入与同步、短信通知、资助台账隐私保护和旧电脑适配。补充群星中学举办方众光教育向该校捐赠服务器、网络与多媒体教学设备等设施，其中服务器总价值 200 万元，其他捐赠设施不另行标价。
+- `qunxing.md`：新增光明实验中学案例的详细设定——该校是位于太恒省芸川市锐溪县的民办完全中学，设初中部与高中部、兼有走读与寄宿生；二次开发保留选科走班与成绩管理并拆分为可配置模块，增加分学部学籍与课程规则、晚自习考勤、宿舍床位和家长查询，停用与本校无关的大规模社团报名与大型活动选课。
+- `tools/README.md`：说明校验工具单独采用 AGPL-3.0-or-later，以及该许可证不延伸到设定文本、不因大段复制 tools 文本而改变其余独立创作设定 CC0 状态的边界。
+- `docs/release-notes/v3.2.0.md`：作为 v3.2.0 GitHub Release 正文来源；README 文档索引指向该文件，并新增 tools 目录说明的索引项。
+- README：新增 Q6，说明参考设定文本创作与 `tools/` 的 AGPL-3.0-or-later 的边界——不实质性复制 `tools/` 中受版权保护的代码、注释或文档时，原创作品可以自行选择许可证或遵守创作圈子的规则；若复制、改编或沿用这些内容，该部分仍受 AGPL-3.0-or-later 约束。
+- 校验脚本：新增班级编号半角括号错误、外校统计口径与案例日期/关键事实检查、AGPLv3 全文与 SPDX 文件头检查、README（含 Q6）/CONTRIBUTING/tools/README 许可证边界说明检查；反向自测新增对应植入用例。
+- 引入 **markdownlint-cli2 0.25.0**（使用 markdownlint 0.42.2，MIT）检查全部 Markdown：新增 `package.json`、`package-lock.json` 锁定开发依赖，扩展 `.markdownlint.yml`，新增 `npm run lint:md` 与聚合命令 `npm test`，CI 增加独立的 `markdownlint` job。`tools/` 的两个校验脚本仍保持无第三方依赖。
+
+### 变更
+
+- `qunxing.md`、`student_amount.md`、`.github/ISSUE_TEMPLATE/data_issue.md`：全部 Markdown 中紧邻中文的半角括号统一为全角，例如高一（133）班、高二（56）班、京都市（京）；校验脚本与反向自测同步改为按全角写法解析，并扫描全部 Markdown 防止班级编号的括号回退。
+- `tools/check-consistency.mjs`、`tools/self-test.mjs`：文件头加入 `SPDX-License-Identifier: AGPL-3.0-or-later` 与 `SPDX-FileCopyrightText: 2026 MarchBeta2087`，代码随即按 AGPL-3.0-or-later 授权。
+- README Q4、Q4.1 与 CONTRIBUTING：重写许可证说明，明确 `tools/` 以 AGPL-3.0-or-later 授权、其余设定文本与文档以 CC0 1.0 发布；修改设定文本不受 tools 的 AGPL 约束，只要不把 tools 的代码、注释或其他文本大段复制进设定（不实质性复制受版权保护的表达），设定仍可保持 CC0；若大段复制，仅被复制部分仍须遵守 AGPL。
+- README 版本行日期更新为 2026.12.30，v3.2.0 日期定为 2026-12-30（公元）。
+- `.github/PULL_REQUEST_TEMPLATE.md` 与三个 Issue 模板：更新许可证确认项，区分设定文本的 CC0 与 `tools/` 贡献的 AGPL-3.0-or-later，并提示不要把 tools 文本大段复制到设定中。
+- README、CONTRIBUTING 与 CHANGELOG 的许可证范围表述补充“校验配置”，明确 `package.json`、`package-lock.json`、`.markdownlint.yml` 等根目录配置属于 `tools/` 之外的 CC0 内容。
+- CONTRIBUTING 增补 markdownlint 的安装与运行说明（Node 22 或以上、`npm ci`、`npm run lint:md`、`npm test`），并说明 `.markdownlint.yml` 中 MD013、MD024、MD036 的口径。
+
+### 修复
+
+- `qunxing.md` 高考命题改革段：将“103届与往届的差异全部来自命题结构本身”收紧为“就各科试卷而言，变化来自命题结构本身，而不是东溟省的选科组合、名义分值或总分”，避免与同段关于毕业生规模、备考训练的说明冲突；补明“由……升至……”所比较的届别（101、102、103届），并将“教育部文件”改为“教育部发布”。
+- README Q4 原称“本仓库权利状态一律以 LICENSE（CC0 1.0）为准”，在 `tools/` 加入 AGPL 后已不准确，改为按目录区分许可证，并保留“设定中的 AGPL 只是设定描述”的限定。
+- `CHANGELOG.md` 与 `docs/release-notes/v3.1.0.md` 顶部补充许可证范围提示，避免历史版本中“本仓库内容以 CC0 1.0 发布”的旧表述被误读为当前的全部许可证范围。
+- markdownlint 首次运行发现的问题：`.github/PULL_REQUEST_TEMPLATE.md` 增加顶级标题以满足 MD041，并在检查清单中补上运行 markdownlint 的确认项；`docs/release-notes/v3.1.0.md` 将相邻的两个引用块合并，以满足 MD028；`.markdownlint.yml` 启用 MD024 的 `siblings_only`，保留“各版本下重复的新增/变更/修复标题”，并继续关闭 MD013、MD036。
+
 ## [v3.1.0] - 2026-12-28
 
 ### 新增

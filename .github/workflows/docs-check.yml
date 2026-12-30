@@ -26,3 +26,20 @@ jobs:
 
       - name: 反向测试校验脚本本身（防止假绿灯）
         run: node tools/self-test.mjs
+
+  markdownlint:
+    name: Markdown 规范（markdownlint）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: 安装 Node 依赖
+        run: npm ci
+
+      - name: 运行 markdownlint-cli2
+        run: npm run lint:md

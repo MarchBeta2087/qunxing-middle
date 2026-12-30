@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 MarchBeta2087
+//
 // 反向测试：向文档副本逐项植入错误，确认 tools/check-consistency.mjs 确实能捕获。
 //
 // 用法：node tools/self-test.mjs
@@ -16,7 +19,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, "..");
 const checkerUrl = pathToFileURL(join(here, "check-consistency.mjs")).href;
 
-// 校验脚本会读取的文件（与 check-consistency.mjs 的 files 表一致）
+// 校验脚本会读取或扫描的文件（与 check-consistency.mjs 的 files 表及附加检查一致）
 const DOCS = [
   "qunxing.md",
   "README.md",
@@ -26,14 +29,19 @@ const DOCS = [
   "mapping/provinces.md",
   "mapping/prefecture-level-37.md",
   "LICENSE",
+  "tools/README.md",
+  "tools/LICENSE",
+  "tools/check-consistency.mjs",
+  "tools/self-test.mjs",
   "docs/release-notes/v3.1.0.md",
+  "docs/release-notes/v3.2.0.md",
 ];
 
 /** 每类植入错误：find 命中数必须 ≥1，否则视为用例失效 */
 const CASES = [
   { n: "投资表两个数值挤进一格", f: "qunxing.md", find: /\| 103 \| 57\.31 \| 1-9月已投，全年预计68\.24 \|/, to: "| 103 | 57.31(1-9月已投)68.24(全年预计总量) | |", kw: "无法辨读" },
   { n: "投资表合计与逐年不符", f: "qunxing.md", find: /\| 98-103年合计 \| 235\.25/, to: "| 98-103年合计 | 235.20", kw: "逐年相加" },
-  { n: "省级表某格人数被改", f: "qunxing.md", find: /\| 京都市\(京\) \| 82 \|/, to: "| 京都市(京) | 83 |", kw: "原籍省级表" },
+  { n: "省级表某格人数被改", f: "qunxing.md", find: /\| 京都市（京） \| 82 \|/, to: "| 京都市（京） | 83 |", kw: "原籍省级表" },
   { n: "占比表百分比算错", f: "qunxing.md", find: /98\.69%/g, to: "98.70%", kw: "应为" },
   { n: "占比列缺百分号", f: "qunxing.md", find: /98\.69% \| 53\.93%/, to: "98.69 | 53.93", kw: "百分号" },
   { n: "正文占比与表格不符", f: "qunxing.md", find: /名高中生大约 41\.89%/, to: "名高中生大约 42.89%", kw: "重新计算" },
@@ -56,6 +64,18 @@ const CASES = [
   { n: "README 术语漂移", f: "README.md", find: /公有领域让渡/g, to: "公有领域贡献", kw: "公有领域让渡" },
   { n: "CONTRIBUTING 丢失 LICENSE 链接", f: "CONTRIBUTING.md", find: /\[CC0 1\.0\]\(LICENSE\)/, to: "CC0 1.0", kw: "LICENSE 的链接" },
   { n: "发布说明的相对链接失效", f: "docs/release-notes/v3.1.0.md", find: /\.\.\/\.\.\/LICENSE/, to: "../../LICENSEE", kw: "不存在" },
+  { n: "发布说明子目录锚点写错", f: "docs/release-notes/v3.1.0.md", find: /\.\.\/\.\.\/README\.md#q4我可以修改本设定吗/, to: "../../README.md#不存在的锚点", kw: "不存在" },
+  { n: "班级全角括号回退为半角", f: "qunxing.md", find: /他的高一班级为高一（133）班/, to: "他的高一班级为高一(133)班", kw: "半角括号" },
+  { n: "人数表查表示例括号回退", f: "student_amount.md", find: /例如，高二（56）班对应的IDX值/, to: "例如，高二(56)班对应的IDX值", kw: "半角括号" },
+  { n: "外校公办民办合计不符", f: "qunxing.md", find: /其中，公办学校62所，民办学校23所/, to: "其中，公办学校62所，民办学校24所", kw: "与学校总数" },
+  { n: "外校案例日期晚于统计截止", f: "qunxing.md", find: /103年4月30日，该校以/, to: "103年10月30日，该校以", kw: "晚于外校统计截止日期" },
+  { n: "清水小学捐赠金额被改", f: "qunxing.md", find: /其中服务器总价值200万元/, to: "其中服务器总价值100万元", kw: "服务器总价值200万元" },
+  { n: "README 丢失 AGPL 边界说明", f: "README.md", find: /并不影响独立创作的设定文本/, to: "会影响独立创作的设定文本", kw: "并不影响独立创作的设定文本" },
+  { n: "README Q6 丢失实质性复制边界", f: "README.md", find: /这里的前提是\*\*不实质性复制\*\*/, to: "这里的前提是不大段复制", kw: "README Q6" },
+  { n: "CONTRIBUTING 丢失 tools/LICENSE 链接", f: "CONTRIBUTING.md", find: /\[tools\/LICENSE\]\(tools\/LICENSE\)/, to: "tools/LICENSE", kw: "tools 与设定文本的许可证边界说明" },
+  { n: "tools/README 丢失大段复制边界", f: "tools/README.md", find: /大段复制/g, to: "大量复制", kw: "大段复制" },
+  { n: "tools 源码 SPDX 被改", f: "tools/check-consistency.mjs", find: /SPDX-License-Identifier: AGPL-3\.0-or-later/, to: "SPDX-License-Identifier: MIT", kw: "SPDX-License-Identifier" },
+  { n: "tools 的 AGPL 全文被替换", f: "tools/LICENSE", find: /13\. Remote Network Interaction/, to: "13. Remote Network", kw: "13. Remote Network Interaction" },
 ];
 
 const work = mkdtempSync(join(tmpdir(), "qunxing-selftest-"));

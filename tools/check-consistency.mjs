@@ -1,16 +1,21 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 MarchBeta2087
+//
 // 群星中学设定仓库一致性校验（无第三方依赖）
 //
 // 用法：node tools/check-consistency.mjs
 //
 // 校验范围：
 //   1. Markdown 表格结构与数值可辨读性（列数一致、单元格不混排多个数值、无残缺句子）
-//   2. 标点与文本卫生（四连破折号、行尾空白、结尾换行、半角括号包裹中文）
+//   2. 标点与文本卫生（四连破折号、行尾空白、结尾换行、班级编号使用全角括号）
 //   3. 跨表数据一致性（年段表 / 原籍省级表 / 原籍地级表 / 毕业生表 / 占比表 / 投资表 / 各班人数表）
 //   4. 正文声明与表格推导值一致（总数、占比、极值班级、社团分裂数量、目录锚点、相对链接）
+//   5. 外校案例的统计口径、截止日期、关键事实与详细程度
+//   6. 许可证边界（CC0 与 tools/ 的 AGPL-3.0-or-later、AGPL 全文、SPDX 文件头）
 // 该脚本不修改任何文件，只报告问题。
 
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -98,6 +103,36 @@ function sectionsOf(text) {
 // 取指定标题下的正文（含子标题）
 const section = (text, title) => sectionsOf(text).find((s) => s.title === title)?.body ?? "";
 
+// 扫描仓库内全部 Markdown（含 .github 模板）。跳过行内代码、围栏代码块和链接目标，
+// 只检查真正行文里的班级写法。
+function markdownFiles(dir = root, out = []) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if ([".git", ".local", "node_modules"].includes(entry.name)) continue;
+    const abs = resolve(dir, entry.name);
+    if (entry.isDirectory()) markdownFiles(abs, out);
+    else if (/\.md$/i.test(entry.name)) out.push(abs.slice(root.length).replace(/^[\\/]+/, "").split("\\").join("/"));
+  }
+  return out;
+}
+
+function proseLines(text) {
+  const out = [];
+  let fenced = false;
+  for (const line of text.split("\n")) {
+    if (/^\s*```/.test(line)) {
+      fenced = !fenced;
+      out.push("");
+      continue;
+    }
+    if (fenced) {
+      out.push("");
+      continue;
+    }
+    out.push(line.replace(/`[^`\n]*`/g, "").replace(/\]\([^)\n]*\)/g, "]"));
+  }
+  return out;
+}
+
 // GitHub 锚点规则：转小写、去标点（保留字母/数字/空格/连字符/下划线）、空格转连字符
 const ghAnchor = (heading) =>
   heading
@@ -117,7 +152,9 @@ const files = {
   prefectures: "mapping/prefecture-level-37.md",
   changelog: "CHANGELOG.md",
   license: "LICENSE",
-  releaseNotes: "docs/release-notes/v3.1.0.md",
+  toolsReadme: "tools/README.md",
+  releaseNotes: "docs/release-notes/v3.2.0.md",
+  releaseNotesPrev: "docs/release-notes/v3.1.0.md",
 };
 
 const src = {};
@@ -166,6 +203,18 @@ for (const { rel, text } of Object.values(src)) {
   }
 }
 
+// 班级编号的括号必须是全角；其余出现半角括号的地方只作提示。
+for (const rel of markdownFiles()) {
+  const t = read(rel);
+  if (t === null) continue;
+  proseLines(t).forEach((line, i) => {
+    for (const m of line.matchAll(/\p{Script=Han}\((\d+)\)班/gu)) {
+      const fixed = m[0].replace("(", "（").replace(")", "）");
+      fail(rel, `第 ${i + 1} 行班级编号使用了半角括号“${m[0]}”，应改为全角“${fixed}”`);
+    }
+  });
+}
+
 /* ----------------------- 3. 数据一致性（qunxing） ----------------------- */
 
 const q = src.qunxing;
@@ -189,8 +238,8 @@ if (q) {
     for (const r of gradeTable.body) {
       const grade = /^(高[一二三])/.exec(r[0])?.[1];
       if (!grade) { fail(files.qunxing, `年段表首列无法解析：${r[0]}`); continue; }
-      const max = /(\d+)[)）]?班，(\d+)人/.exec(r[3]);
-      const min = /(\d+)[)）]?班，(\d+)人/.exec(r[4]);
+      const max = /[（(](\d+)[）)]班，(\d+)人/.exec(r[3]);
+      const min = /[（(](\d+)[）)]班，(\d+)人/.exec(r[4]);
       gradeTotals[grade] = {
         classes: N(r[1]),
         students: N(r[2]),
@@ -479,7 +528,70 @@ if (q) {
   } else warn(files.qunxing, "未找到教学楼数量与年段拆分的对应表述");
 }
 
-/* --------------------- 4. student_amount.md 全量校验 --------------------- */
+/* ------------------ 4. 外校统计口径与案例（qunxing） ------------------ */
+
+if (q) {
+  const schoolSec = section(q.text, "群星教务系统在其他学校");
+  if (!schoolSec) fail(files.qunxing, "缺少“群星教务系统在其他学校”小节");
+  else {
+    const stats = /截至(\d+)年(\d+)月(\d+)日，全国已有来自(\d+)个省级行政区的(\d+)所学校（其中，公办学校(\d+)所，民办学校(\d+)所）对群星中学的教务系统进行二次开发之后部署，并且依据\s*GNU AGPLv3\+\s*提供了源代码/.exec(schoolSec);
+    let cutoff = null;
+    if (!stats) {
+      fail(files.qunxing, "外校统计缺少截止日期、省级行政区数、学校总数、公办/民办数量、二次开发部署或 GNU AGPLv3+ 源代码说明");
+    } else {
+      const [y, mo, da, regions, schools, publicSchools, privateSchools] = stats.slice(1).map(N);
+      cutoff = y * 10000 + mo * 100 + da;
+      if (cutoff !== 1030930) fail(files.qunxing, `外校统计截止日期应写作 103年9月30日，实际为 ${y}年${mo}月${da}日`);
+      if (publicSchools + privateSchools !== schools) {
+        fail(files.qunxing, `外校统计公办 ${publicSchools} 所 + 民办 ${privateSchools} 所 = ${publicSchools + privateSchools}，与学校总数 ${schools} 所不符`);
+      }
+      if (regions < 1 || regions > 34) fail(files.qunxing, `外校来源省级行政区数 ${regions} 不在合理范围 1–34 内`);
+    }
+
+    const rawHeads = [...schoolSec.matchAll(/^\*\*(.+?)（(公办|民办)）\*\*$/gm)];
+    const heads = rawHeads.map((m, i) => {
+      const end = rawHeads[i + 1]?.index ?? schoolSec.length;
+      return { name: m[1], kind: m[2], body: schoolSec.slice(m.index, end) };
+    });
+    if (heads.length < 2) {
+      fail(files.qunxing, `外校案例应至少详细写出两所学校（以 **校名（公办/民办）** 独占一行开头），实际找到 ${heads.length} 所`);
+    }
+    if (!heads.some((h) => h.kind === "公办") || !heads.some((h) => h.kind === "民办")) {
+      fail(files.qunxing, "外校案例应同时包含公办与民办学校");
+    }
+    for (const h of heads) {
+      const dateM = /(\d+)年(\d+)月(\d+)日/.exec(h.body);
+      if (!dateM) fail(files.qunxing, `${h.name} 缺少二次开发/部署日期`);
+      else {
+        const d = N(dateM[1]) * 10000 + N(dateM[2]) * 100 + N(dateM[3]);
+        if (cutoff && d > cutoff) fail(files.qunxing, `${h.name} 的日期 ${dateM[0]} 晚于外校统计截止日期`);
+      }
+      if (!h.body.includes("`qunxingmiddle/qunxing-aas`")) fail(files.qunxing, `${h.name} 未写明基于 qunxingmiddle/qunxing-aas`);
+      if (!/二次开发/.test(h.body) || !/(部署|上线)/.test(h.body)) fail(files.qunxing, `${h.name} 未写明二次开发后部署或上线`);
+      if (!/GNU AGPLv3\+/.test(h.body)) fail(files.qunxing, `${h.name} 未写明依照 GNU AGPLv3+ 提供源代码`);
+      const detail = h.body.replace(/\s+/g, "").replace(/[`*]/g, "").length;
+      if (detail < 300) fail(files.qunxing, `${h.name} 的案例过于简略（非空白字符 ${detail}，至少 300）：两所都需详细扩写`);
+    }
+
+    const qingshui = heads.find((h) => h.name.includes("清水小学"));
+    if (!qingshui) fail(files.qunxing, "外校案例缺少清水小学");
+    else {
+      const facts = [
+        ["山区", "未写明学校地处山区"],
+        ["低收入家庭", "未写明学生多来自低收入家庭"],
+        ["众光", "未写明众光教育的捐赠"],
+        ["服务器总价值200万元", "未写明服务器总价值200万元"],
+        ["选科走班", "未写明与群星中学的功能差异"],
+      ];
+      for (const [kw, msg] of facts) {
+        if (!qingshui.body.includes(kw)) fail(files.qunxing, `清水小学案例${msg}（缺少“${kw}”）`);
+      }
+    }
+    if (!heads.some((h) => h.name.includes("光明实验中学"))) fail(files.qunxing, "外校案例缺少光明实验中学");
+  }
+}
+
+/* --------------------- 5. student_amount.md 全量校验 --------------------- */
 
 const sa = src.student;
 if (sa && gradeTotals) {
@@ -534,8 +646,8 @@ if (sa && gradeTotals) {
       }
     }
     if (!/本表数据截止至\s*103年9月30日/.test(sa.text)) fail(files.student, "未注明本表数据截止日期");
-    // 查表示例：高二(56)班 = IDX 042 + 列 +14
-    const example = /高二\((\d+)\)班对应的IDX值是(\d+)，行头加数为\+(\d+)，查找可得.*?数量为(\d+)名/.exec(sa.text);
+    // 查表示例：高二（56）班 = IDX 042 + 列 +14
+    const example = /高二[（(](\d+)[）)]班对应的IDX值是(\d+)，行头加数为\+(\d+)，查找可得.*?数量为(\d+)名/.exec(sa.text);
     if (example) {
       const [_, cls, idx, off, num] = [, N(example[1]), N(example[2]), N(example[3]), N(example[4])];
       if (idx + off !== cls) fail(files.student, `查表示例 ${idx}+${off} ≠ ${cls} 班`);
@@ -545,7 +657,7 @@ if (sa && gradeTotals) {
   }
 }
 
-/* ------------------------ 5. 目录锚点与链接 ------------------------ */
+/* ------------------------ 6. 目录锚点与链接 ------------------------ */
 
 for (const { rel, text } of Object.values(src)) {
   const headings = sectionsOf(text).map((s) => ghAnchor(s.title));
@@ -581,7 +693,8 @@ for (const { rel, text } of Object.values(src)) {
     const abs = resolve(dirname(rel), pathPart);
     if (!existsSync(abs)) { fail(rel, `链接目标 ${pathPart} 不存在`); continue; }
     if (anchor && /\.(md|txt)$/i.test(pathPart)) {
-      const th = read(pathPart);
+      // 用解析后的绝对路径读取：链接可能从 docs/ 等子目录出发，不能再按仓库根目录拼接。
+      const th = readFileSync(abs, "utf8").replace(/\r\n/g, "\n");
       if (th && !sectionsOf(th).some((s) => ghAnchor(s.title) === anchor)) {
         fail(rel, `链接 ${target} 的锚点 #${anchor} 在 ${pathPart} 中不存在`);
       }
@@ -589,7 +702,7 @@ for (const { rel, text } of Object.values(src)) {
   }
 }
 
-/* --------------------- 6. 许可证表述一致性 --------------------- */
+/* --------------------- 7. 许可证表述一致性 --------------------- */
 
 {
   const lic = src.license;
@@ -600,18 +713,72 @@ for (const { rel, text } of Object.values(src)) {
       if (!lic.text.includes(part)) fail(files.license, `缺少 CC0 1.0 原文的“${part}”一节，疑为节选文本`);
     }
   }
+
+  const agpl = read("tools/LICENSE");
+  if (agpl) {
+    for (const part of ["GNU AFFERO GENERAL PUBLIC LICENSE", "Version 3, 19 November 2007", "13. Remote Network Interaction", "END OF TERMS AND CONDITIONS", "How to Apply These Terms to Your New Programs"]) {
+      if (!agpl.includes(part)) fail("tools/LICENSE", `缺少 AGPLv3 原文的“${part}”，疑为节选或替换文本`);
+    }
+  }
+
   for (const key of ["readme", "contributing"]) {
     const f = src[key];
     if (!f) continue;
     if (!/CC0 1\.0/.test(f.text)) fail(f.rel, "未写明许可证版本（应出现“CC0 1.0”）");
     if (!/\]\(LICENSE\)/.test(f.text)) fail(f.rel, "缺少指向 LICENSE 的链接");
   }
+
   const rd = src.readme;
   if (rd) {
     for (const kw of ["只是设定描述", "不可撤销", "第 4(a)"]) {
       if (!rd.text.includes(kw)) fail(rd.rel, `README 缺少许可证边界说明“${kw}”（AGPL 仅为设定描述、CC0 放弃不可撤销、不授予商标专利权）`);
     }
+    for (const kw of ["AGPL-3.0-or-later", "并不影响独立创作的设定文本", "大段复制", "实质性复制", "保持 CC0", "](tools/LICENSE)", "](tools/README.md)"]) {
+      if (!rd.text.includes(kw)) fail(rd.rel, `README 缺少 tools 与设定文本的许可证边界说明“${kw}”`);
+    }
+    const q6 = sectionsOf(rd.text).find((s) => s.title.startsWith("Q6："));
+    if (!q6) fail(rd.rel, "README 缺少 Q6（参考设定创作与 tools 许可证边界）");
+    else {
+      for (const kw of ["不会让你的作品受到", "不实质性复制", "代码、注释或文档", "不能只看字数", "Q4.1"]) {
+        if (!q6.body.includes(kw)) fail(rd.rel, `README Q6 缺少许可证边界说明“${kw}”`);
+      }
+    }
   }
+
+  const ct = src.contributing;
+  if (ct) {
+    for (const kw of ["AGPL-3.0-or-later", "并不影响独立创作的设定文本", "大段复制", "实质性复制", "保持 CC0", "](tools/LICENSE)", "](tools/README.md)"]) {
+      if (!ct.text.includes(kw)) fail(ct.rel, `CONTRIBUTING 缺少 tools 与设定文本的许可证边界说明“${kw}”`);
+    }
+  }
+
+  const tr = src.toolsReadme;
+  if (tr) {
+    for (const kw of ["AGPL-3.0-or-later", "并不影响独立创作的设定文本", "大段复制", "实质性复制", "保持 CC0", "CC0 1.0", "](LICENSE)", "](../LICENSE)"]) {
+      if (!tr.text.includes(kw)) fail(tr.rel, `tools/README 缺少许可证边界说明“${kw}”`);
+    }
+  } else {
+    fail("tools/README.md", "缺少 tools 目录的许可证说明");
+  }
+
+  const toolDir = resolve(root, "tools");
+  const toolSources = existsSync(toolDir) ? readdirSync(toolDir).filter((name) => name.endsWith(".mjs")).sort() : [];
+  for (const name of ["check-consistency.mjs", "self-test.mjs"]) {
+    if (!toolSources.includes(name)) fail(`tools/${name}`, "缺少工具源码文件");
+  }
+  for (const name of toolSources) {
+    const rel = `tools/${name}`;
+    const t = read(rel);
+    if (t === null) continue;
+    const head = t.split("\n").slice(0, 8).join("\n");
+    if (!head.includes("SPDX-License-Identifier: AGPL-3.0-or-later")) {
+      fail(rel, "工具源码缺少 SPDX-License-Identifier: AGPL-3.0-or-later 文件头");
+    }
+    if (!head.includes("SPDX-FileCopyrightText: 2026 MarchBeta2087")) {
+      fail(rel, "工具源码缺少 SPDX-FileCopyrightText: 2026 MarchBeta2087 版权行");
+    }
+  }
+
   for (const { rel, text } of Object.values(src)) {
     if (/公有领域贡献/.test(text)) fail(rel, "术语应统一为“公有领域让渡”");
   }
