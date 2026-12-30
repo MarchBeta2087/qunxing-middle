@@ -36,6 +36,7 @@ const DOCS = [
   "docs/release-notes/v3.1.0.md",
   "docs/release-notes/v3.2.0.md",
   "docs/release-notes/v3.3.0.md",
+  "docs/release-notes/v3.3.1.md",
 ];
 
 /** 每类植入错误：find 命中数必须 ≥1，否则视为用例失效 */
@@ -73,6 +74,13 @@ const CASES = [
   { n: "清水小学捐赠金额被改", f: "qunxing.md", find: /其中服务器总价值200万元/, to: "其中服务器总价值100万元", kw: "服务器总价值200万元" },
   { n: "README 丢失 AGPL 边界说明", f: "README.md", find: /并不影响独立创作的设定文本/, to: "会影响独立创作的设定文本", kw: "并不影响独立创作的设定文本" },
   { n: "README Q6 丢失实质性复制边界", f: "README.md", find: /这里的前提是\*\*不实质性复制\*\*/, to: "这里的前提是不大段复制", kw: "README Q6" },
+  { n: "README Q7 故事集链接写错", f: "README.md", find: /https:\/\/github\.com\/MarchBeta2087\/qunxing-stories/, to: "https://github.com/MarchBeta2087/qunxing-story", kw: "README Q7" },
+  { n: "README Q7 漏列投稿许可证", f: "README.md", find: /CC0、CC BY 4\.0 或 CC BY-SA 4\.0 许可证/, to: "CC0 或 CC BY 4.0 许可证", kw: "README Q7" },
+  { n: "九条主干道退回笼统道路表述", f: "qunxing.md", find: /群中的内部主干道共九条/, to: "群中的内部道路共九条", kw: "内部主干道" },
+  { n: "README 索引未跟进当前版本", f: "README.md", find: /\[v3\.3\.1\]\(docs\/release-notes\/v3\.3\.1\.md\)/, to: "[v3.3.0](docs/release-notes/v3.3.0.md)", kw: "README 文档索引" },
+  { n: "CHANGELOG 缺当前版本条目", f: "CHANGELOG.md", find: /^## \[v3\.3\.1\] - 2026-12-31\r?\n/m, to: "", kw: "CHANGELOG 缺少当前版本" },
+  { n: "当前发布说明标题日期错误", f: "docs/release-notes/v3.3.1.md", find: /^# v3\.3\.1（2026-12-31）/, to: "# v3.3.1（2026-12-30）", kw: "发布说明标题" },
+  { n: "v3.3.1 发布说明链接失效", f: "docs/release-notes/v3.3.1.md", find: /\(\.\.\/\.\.\/CHANGELOG\.md\)/, to: "(../../CHANGELOG-typo.md)", kw: "不存在" },
   { n: "CONTRIBUTING 丢失 tools/LICENSE 链接", f: "CONTRIBUTING.md", find: /\[tools\/LICENSE\]\(tools\/LICENSE\)/, to: "tools/LICENSE", kw: "tools 与设定文本的许可证边界说明" },
   { n: "tools/README 丢失大段复制边界", f: "tools/README.md", find: /大段复制/g, to: "大量复制", kw: "大段复制" },
   { n: "tools 源码 SPDX 被改", f: "tools/check-consistency.mjs", find: /SPDX-License-Identifier: AGPL-3\.0-or-later/, to: "SPDX-License-Identifier: MIT", kw: "SPDX-License-Identifier" },

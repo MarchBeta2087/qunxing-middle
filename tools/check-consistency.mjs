@@ -13,6 +13,7 @@
 //   4. 正文声明与表格推导值一致（总数、占比、极值班级、社团分裂数量、目录锚点、相对链接）
 //   5. 外校案例的统计口径、截止日期、关键事实与详细程度
 //   6. 许可证边界（CC0 与 tools/ 的 AGPL-3.0-or-later、AGPL 全文、SPDX 文件头）
+//   7. v3.3.1 新增的故事集说明、内部主干道表述与版本记录一致性
 // 该脚本不修改任何文件，只报告问题。
 
 import { readFileSync, existsSync, readdirSync } from "node:fs";
@@ -153,9 +154,10 @@ const files = {
   changelog: "CHANGELOG.md",
   license: "LICENSE",
   toolsReadme: "tools/README.md",
-  releaseNotes: "docs/release-notes/v3.3.0.md",
-  releaseNotesPrev: "docs/release-notes/v3.2.0.md",
-  releaseNotesPrev2: "docs/release-notes/v3.1.0.md",
+  releaseNotes: "docs/release-notes/v3.3.1.md",
+  releaseNotesPrev: "docs/release-notes/v3.3.0.md",
+  releaseNotesPrev2: "docs/release-notes/v3.2.0.md",
+  releaseNotesPrev3: "docs/release-notes/v3.1.0.md",
 };
 
 const src = {};
@@ -703,7 +705,59 @@ for (const { rel, text } of Object.values(src)) {
   }
 }
 
-/* --------------------- 7. 许可证表述一致性 --------------------- */
+/* ------------- 7. v3.3.1 内容与版本一致性 ------------- */
+
+if (q) {
+  const traffic = section(q.text, "交通");
+  if (!traffic) fail(files.qunxing, "缺少“交通”章节");
+  else {
+    const roads = ["勤思路", "爱文路", "尚武路", "致远路", "青柳路", "光明路", "科学路", "善学路", "丰盈路"];
+    const mainRoads = `群中的内部主干道共九条：${roads.join("、")}`;
+    if (!traffic.includes(mainRoads)) {
+      fail(files.qunxing, `交通章节应写明“群中的内部主干道共九条”并依次列出：${roads.join("、")}`);
+    } else {
+      for (const road of roads) {
+        if (!new RegExp(`^- ${road}`, "m").test(traffic)) fail(files.qunxing, `交通章节缺少 ${road} 的说明`);
+      }
+    }
+  }
+}
+
+{
+  const rd = src.readme;
+  if (rd) {
+    const q7 = sectionsOf(rd.text).find((s) => s.title.startsWith("Q7："));
+    if (!q7) fail(rd.rel, "README 缺少 Q7（故事集入口与投稿许可证说明）");
+    else {
+      for (const kw of ["这个仓库是设定，而非故事集", "https://github.com/MarchBeta2087/qunxing-stories", "CC0", "CC BY 4.0", "CC BY-SA 4.0", "自由阅读、修改、分发"]) {
+        if (!q7.body.includes(kw)) fail(rd.rel, `README Q7 缺少故事集或投稿许可证说明“${kw}”`);
+      }
+    }
+
+    const versionLine = /^By MarchBeta2087, (\d{4})\.(\d{2})\.(\d{2}), (v\d+\.\d+\.\d+)$/m.exec(rd.text);
+    if (!versionLine) fail(rd.rel, "README 版本行应写作“By MarchBeta2087, YYYY.MM.DD, vX.Y.Z”");
+    else {
+      const [, y, m, d, version] = versionLine;
+      const date = `${y}-${m}-${d}`;
+      const expectedReleaseNote = `docs/release-notes/${version}.md`;
+      if (!rd.text.includes(`[${version}](${expectedReleaseNote})`)) {
+        fail(rd.rel, `README 文档索引应指向当前版本发布说明 ${expectedReleaseNote}`);
+      }
+      if (src.changelog && !src.changelog.text.includes(`## [${version}] - ${date}`)) {
+        fail(src.changelog.rel, `CHANGELOG 缺少当前版本条目“## [${version}] - ${date}”`);
+      }
+      if (src.releaseNotes) {
+        if (src.releaseNotes.rel !== expectedReleaseNote) {
+          fail(src.releaseNotes.rel, `校验器读取的当前发布说明应为 ${expectedReleaseNote}，实际为 ${src.releaseNotes.rel}`);
+        } else if (!src.releaseNotes.text.startsWith(`# ${version}（${date}）`)) {
+          fail(src.releaseNotes.rel, `发布说明标题应为“# ${version}（${date}）”`);
+        }
+      }
+    }
+  }
+}
+
+/* --------------------- 8. 许可证表述一致性 --------------------- */
 
 {
   const lic = src.license;

@@ -11,7 +11,7 @@ By MarchBeta2087, 2026.12.31, v3.3.1
 - 省级行政区映射表：[mapping/provinces.md](mapping/provinces.md)
 - 东溟省地级市映射表：[mapping/prefecture-level-37.md](mapping/prefecture-level-37.md)
 - 版本变更记录：[CHANGELOG.md](CHANGELOG.md)
-- 版本发布说明（GitHub Release 正文来源）：[v3.3.0](docs/release-notes/v3.3.0.md)
+- 版本发布说明（GitHub Release 正文来源）：[v3.3.1](docs/release-notes/v3.3.1.md)
 - 校验工具与 AGPL-3.0-or-later 许可证说明：[tools/README.md](tools/README.md)
 - 贡献指南：[CONTRIBUTING.md](CONTRIBUTING.md)
 
@@ -79,4 +79,4 @@ CC0属于公有领域让渡，任何人都可以基于本设定创作各种衍�
 
 这个仓库是设定，而非故事集。故事集在 [MarchBeta2087/qunxing-stories](https://github.com/MarchBeta2087/qunxing-stories)。
 
-另外，如果你要投稿故事，请注意你的故事的许可证是否为 CC0、CC BY 4.0 或者 CC BY-SA 4.0，这是为了确保用户能够自由阅读、修改、分发故事集中的故事。
+另外，如果你要投稿故事，请确保你的故事采用 CC0、CC BY 4.0 或 CC BY-SA 4.0 许可证，这是为了确保用户能够自由阅读、修改、分发故事集中的故事。

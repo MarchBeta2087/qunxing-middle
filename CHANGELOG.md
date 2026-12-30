@@ -8,6 +8,19 @@
 
 > **许可证范围提示**：自 v3.2.0 起，`tools/` 目录下的代码、注释与文档以 AGPL-3.0-or-later 授权，其余设定文本、文档与校验配置仍按 CC0 1.0 发布。下方 v3.2.0 之前的条目保留了当时的许可证表述，仅为历史记录；当前范围以 [README.md](README.md#q4我可以修改本设定吗) 与 [tools/README.md](tools/README.md) 为准。
 
+## [v3.3.1] - 2026-12-31
+
+### 新增
+
+- `README.md`：新增 **Q7**，说明本仓库是设定而非故事集，故事集位于 [MarchBeta2087/qunxing-stories](https://github.com/MarchBeta2087/qunxing-stories)，并明确投稿故事应采用 CC0、CC BY 4.0 或 CC BY-SA 4.0 许可证。
+- `docs/release-notes/v3.3.1.md`：作为 v3.3.1 的 GitHub Release 正文来源；README 文档索引与版本号同步更新，校验器与反向测试也将该文件纳入检查。
+- 校验脚本：新增 README Q7、九条“内部主干道”表述，以及 README、CHANGELOG、发布说明之间的版本一致检查；反向自测新增对应植入用例。
+
+### 变更
+
+- `qunxing.md` 的“交通”章节明确九条内部道路为“内部主干道”，不再笼统称为内部道路。
+- README 版本行日期更新为 2026.12.31；Q7 将投稿许可证的要求由提醒式措辞改为明确的“请确保……采用……许可证”。
+
 ## [v3.3.0] - 2026-12-30
 
 ### 新增
