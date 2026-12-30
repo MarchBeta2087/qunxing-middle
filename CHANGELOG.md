@@ -8,6 +8,27 @@
 
 > **许可证范围提示**：自 v3.2.0 起，`tools/` 目录下的代码、注释与文档以 AGPL-3.0-or-later 授权，其余设定文本、文档与校验配置仍按 CC0 1.0 发布。下方 v3.2.0 之前的条目保留了当时的许可证表述，仅为历史记录；当前范围以 [README.md](README.md#q4我可以修改本设定吗) 与 [tools/README.md](tools/README.md) 为准。
 
+## [v3.3.0] - 2026-12-30
+
+### 新增
+
+- `qunxing.md`：新增 **CodeMagicCafe** 小节。CodeMagicCafe 于 99 年 4 月上线，最初基于 Gitea；101 年 4 月校方宣布自研采用 C++93 与原生 JavaScript 编写的自建 Git 服务 NyaCodeOven（许可证为 GNU AGPLv3+），103 年 4 月 28 日发布 v1.0.0，103 年 5 月 17 日完成迁移。
+- `qunxing.md`：新增 **服务器** 小节。最初 15 台服务器运行 RHEL 9（AMD EPYC 7K62、256GB 内存、2×1.92TB SSD）；103 年 7 月 29 日更换为 28 台采用 RISC-V 处理器、Trisquel 16.0 与新硬件配置的服务器。
+- `qunxing.md`：目录新增“CodeMagicCafe”“服务器”两项；“域名和网站”与“社团解体”中的旧域名同步改为 `git.cmc.dmqxzx.edu.ql`。
+- `README.md`：新增 Q3.1，说明 C++93 即现实中的 C++23（公元 2023 年 = 西敏纪元 93 年）。
+- `docs/release-notes/v3.3.0.md`：作为 v3.3.0 的 GitHub Release 正文来源；README 文档索引同步更新，校验器与反向测试也把该文件纳入检查。
+
+### 变更
+
+- `qunxing.md`：服务器说明改为“硬件基于开放 RISC-V 指令集、软件采用完全自由的 Trisquel”，不再笼统宣称“软件和硬件高度自由”；新服务器内存规格按 JEDEC 公开的 DDR6 起步速率写为 `DDR6-12800`，硬件列表统一使用中文标点。
+- `qunxing.md`：托管说明由“可以内网/公网双线托管”改为“支持内网、公网双线访问”；教务系统许可证表述恢复为“在 GNU Affero 通用公共许可证第三版或后续版本……下授权”。
+- `README.md` Q4、`tools/README.md`、`CONTRIBUTING.md`：虚构许可证免责说明从“教务系统”扩展到教务系统、NyaCodeOven 等所有设定内软件。
+
+### 修复
+
+- `qunxing.md` 高考命题改革段：删去“即便全部做对也无法达到 680 分”的绝对表述，改为“很难再取得旧方案下的顶端位次”，与 103 届仍有 55 人达到 ≥ 680 分的表格一致。
+- CI 一致性校验 job 的 Node 从已停止维护的 20 升级到 22，与 `package.json` 的 `engines` 和 markdownlint job 一致。
+
 ## [v3.2.0] - 2026-12-30
 
 ### 新增
