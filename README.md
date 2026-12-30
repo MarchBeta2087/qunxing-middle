@@ -1,6 +1,6 @@
 # 群星中学设定 README
 
-By MarchBeta2087, 2026.12.30, v3.3.0
+By MarchBeta2087, 2026.12.31, v3.3.1
 
 链接：[MarchBeta2087/qunxing-middle](https://github.com/MarchBeta2087/qunxing-middle)
 
@@ -11,7 +11,7 @@ By MarchBeta2087, 2026.12.30, v3.3.0
 - 省级行政区映射表：[mapping/provinces.md](mapping/provinces.md)
 - 东溟省地级市映射表：[mapping/prefecture-level-37.md](mapping/prefecture-level-37.md)
 - 版本变更记录：[CHANGELOG.md](CHANGELOG.md)
-- 版本发布说明（GitHub Release 正文来源）：[v3.3.0](docs/release-notes/v3.3.0.md)
+- 版本发布说明（GitHub Release 正文来源）：[v3.3.1](docs/release-notes/v3.3.1.md)
 - 校验工具与 AGPL-3.0-or-later 许可证说明：[tools/README.md](tools/README.md)
 - 贡献指南：[CONTRIBUTING.md](CONTRIBUTING.md)
 
@@ -74,3 +74,9 @@ CC0属于公有领域让渡，任何人都可以基于本设定创作各种衍�
 `tools/` 只包含检查设定文本的校验器、它的反向测试及说明，不是设定文本本身。`qunxing.md`、`student_amount.md`、`mapping/` 等设定文本仍以 CC0 1.0 发布。直接参考这些设定文本进行独立创作，不会让你的作品受到 `tools/` 的 AGPL-3.0-or-later 约束：你作品的原创部分可以自行选择许可证，也可以遵守所在创作圈子的规则，无需为了兼容 AGPL 而改变它们。为避免混淆，建议以设定文本为参考来源，不要把 `tools/` 中的代码、注释或文档当作设定素材。
 
 这里的前提是**不实质性复制** `tools/` 中受版权保护的表达，例如不大段照搬其中的代码、注释或文档文本；是否属于实质性复制不能只看字数。若你复制、改编或沿用了 `tools/` 的代码、注释或文档，这些部分仍受 AGPL-3.0-or-later 约束，不能改用你偏好的许可证或圈子规则来覆盖。如果你的许可证或圈子规则无法兼容 AGPL-3.0-or-later，就不要把这些部分纳入作品，或仅按 AGPL 的条款使用它们。你作品中可能涉及的其他第三方权利，仍按 [Q4.1](#q41为什么选择cc0) 的说明处理。
+
+## Q7：我要怎么找故事？（或者：我要如何投稿故事？）
+
+这个仓库是设定，而非故事集。故事集在 [MarchBeta2087/qunxing-stories](https://github.com/MarchBeta2087/qunxing-stories)。
+
+另外，如果你要投稿故事，请确保你的故事采用 CC0、CC BY 4.0 或 CC BY-SA 4.0 许可证，这是为了确保用户能够自由阅读、修改、分发故事集中的故事。

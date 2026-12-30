@@ -69,6 +69,8 @@ node tools/check-consistency.mjs
 - 跨表数据一致性（年段表、原籍省级/地级表、毕业生表、高考占比表、投资表、各班人数表）；
 - 正文声明与表格推导值是否吻合（学生总数、占比、极值班级、教学楼数量、社团分裂数量算式）；
 - 外校案例的统计口径、截止日期、关键事实与详细程度；
+- 故事集入口与投稿许可证说明（README Q7）、交通章节的九条“内部主干道”表述；
+- README 版本行、文档索引、CHANGELOG 当前条目与发布说明标题之间的版本一致性；
 - 目录锚点与相对链接是否有效；
 - 许可证边界（`tools/LICENSE` 的 AGPL 全文、SPDX 文件头，以及 README、CONTRIBUTING、tools/README 中 AGPL-3.0-or-later 与 CC0 的范围说明）。
 
