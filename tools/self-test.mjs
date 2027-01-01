@@ -37,6 +37,7 @@ const DOCS = [
   "docs/release-notes/v3.2.0.md",
   "docs/release-notes/v3.3.0.md",
   "docs/release-notes/v3.3.1.md",
+  "docs/release-notes/v3.4.0.md",
 ];
 
 /** 每类植入错误：find 命中数必须 ≥1，否则视为用例失效 */
@@ -77,10 +78,15 @@ const CASES = [
   { n: "README Q7 故事集链接写错", f: "README.md", find: /https:\/\/github\.com\/MarchBeta2087\/qunxing-stories/, to: "https://github.com/MarchBeta2087/qunxing-story", kw: "README Q7" },
   { n: "README Q7 漏列投稿许可证", f: "README.md", find: /CC0、CC BY 4\.0 或 CC BY-SA 4\.0 许可证/, to: "CC0 或 CC BY 4.0 许可证", kw: "README Q7" },
   { n: "九条主干道退回笼统道路表述", f: "qunxing.md", find: /群中的内部主干道共九条/, to: "群中的内部道路共九条", kw: "内部主干道" },
-  { n: "README 索引未跟进当前版本", f: "README.md", find: /\[v3\.3\.1\]\(docs\/release-notes\/v3\.3\.1\.md\)/, to: "[v3.3.0](docs/release-notes/v3.3.0.md)", kw: "README 文档索引" },
-  { n: "CHANGELOG 缺当前版本条目", f: "CHANGELOG.md", find: /^## \[v3\.3\.1\] - 2026-12-31\r?\n/m, to: "", kw: "CHANGELOG 缺少当前版本" },
-  { n: "当前发布说明标题日期错误", f: "docs/release-notes/v3.3.1.md", find: /^# v3\.3\.1（2026-12-31）/, to: "# v3.3.1（2026-12-30）", kw: "发布说明标题" },
-  { n: "v3.3.1 发布说明链接失效", f: "docs/release-notes/v3.3.1.md", find: /\(\.\.\/\.\.\/CHANGELOG\.md\)/, to: "(../../CHANGELOG-typo.md)", kw: "不存在" },
+  { n: "README 索引未跟进当前版本", f: "README.md", find: /\[v3\.4\.0\]\(docs\/release-notes\/v3\.4\.0\.md\)/, to: "[v3.3.1](docs/release-notes/v3.3.1.md)", kw: "README 文档索引" },
+  { n: "CHANGELOG 缺当前版本条目", f: "CHANGELOG.md", find: /^## \[v3\.4\.0\] - 2027-01-01\r?\n/m, to: "", kw: "CHANGELOG 缺少当前版本" },
+  { n: "当前发布说明标题日期错误", f: "docs/release-notes/v3.4.0.md", find: /^# v3\.4\.0（2027-01-01）/, to: "# v3.4.0（2026-12-31）", kw: "发布说明标题" },
+  { n: "v3.4.0 发布说明链接失效", f: "docs/release-notes/v3.4.0.md", find: /\(\.\.\/\.\.\/CHANGELOG\.md\)/, to: "(../../CHANGELOG-typo.md)", kw: "不存在" },
+  { n: "群星Laptop 目录锚点大小写不符", f: "qunxing.md", find: /\[群星Laptop\]\(#群星laptop\)/, to: "[群星Laptop](#群星Laptop)", kw: "目录锚点" },
+  { n: "新生礼物漏列学生卡", f: "qunxing.md", find: /^- 学生卡一张$/m, to: "- 校园卡一张", kw: "新生礼物" },
+  { n: "新生礼物使用录取通知书", f: "qunxing.md", find: /^- 入学通知书两份/m, to: "- 录取通知书两份", kw: "入学通知书" },
+  { n: "群星Laptop 代际年份写错", f: "qunxing.md", find: /98年、99年、100年的“群星Laptop”为第一代/, to: "101年、102年、103年的“群星Laptop”为第一代", kw: "第一代" },
+  { n: "硬件列表改用半角标点", f: "qunxing.md", find: /^- CPU：HyperArc A1600，RISC-V，40C56T（16P\+24E），3\.70 GHz$/m, to: "- CPU: HyperArc A1600, RISC-V, 40C56T(16P+24E), 3.70 GHz", kw: "中文冒号" },
   { n: "CONTRIBUTING 丢失 tools/LICENSE 链接", f: "CONTRIBUTING.md", find: /\[tools\/LICENSE\]\(tools\/LICENSE\)/, to: "tools/LICENSE", kw: "tools 与设定文本的许可证边界说明" },
   { n: "tools/README 丢失大段复制边界", f: "tools/README.md", find: /大段复制/g, to: "大量复制", kw: "大段复制" },
   { n: "tools 源码 SPDX 被改", f: "tools/check-consistency.mjs", find: /SPDX-License-Identifier: AGPL-3\.0-or-later/, to: "SPDX-License-Identifier: MIT", kw: "SPDX-License-Identifier" },
