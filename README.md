@@ -1,6 +1,6 @@
 # 群星中学设定 README
 
-By MarchBeta2087, 2026.12.31, v3.3.1
+By MarchBeta2087, 2027.01.01, v3.4.0
 
 链接：[MarchBeta2087/qunxing-middle](https://github.com/MarchBeta2087/qunxing-middle)
 
@@ -11,7 +11,7 @@ By MarchBeta2087, 2026.12.31, v3.3.1
 - 省级行政区映射表：[mapping/provinces.md](mapping/provinces.md)
 - 东溟省地级市映射表：[mapping/prefecture-level-37.md](mapping/prefecture-level-37.md)
 - 版本变更记录：[CHANGELOG.md](CHANGELOG.md)
-- 版本发布说明（GitHub Release 正文来源）：[v3.3.1](docs/release-notes/v3.3.1.md)
+- 版本发布说明（GitHub Release 正文来源）：[v3.4.0](docs/release-notes/v3.4.0.md)
 - 校验工具与 AGPL-3.0-or-later 许可证说明：[tools/README.md](tools/README.md)
 - 贡献指南：[CONTRIBUTING.md](CONTRIBUTING.md)
 
@@ -75,8 +75,8 @@ CC0属于公有领域让渡，任何人都可以基于本设定创作各种衍�
 
 这里的前提是**不实质性复制** `tools/` 中受版权保护的表达，例如不大段照搬其中的代码、注释或文档文本；是否属于实质性复制不能只看字数。若你复制、改编或沿用了 `tools/` 的代码、注释或文档，这些部分仍受 AGPL-3.0-or-later 约束，不能改用你偏好的许可证或圈子规则来覆盖。如果你的许可证或圈子规则无法兼容 AGPL-3.0-or-later，就不要把这些部分纳入作品，或仅按 AGPL 的条款使用它们。你作品中可能涉及的其他第三方权利，仍按 [Q4.1](#q41为什么选择cc0) 的说明处理。
 
-## Q7：我要怎么找故事？（或者：我要如何投稿故事？）
+## Q7：我在这个仓库没有找到任何一篇故事。（或者：我要如何投稿故事？）
 
 这个仓库是设定，而非故事集。故事集在 [MarchBeta2087/qunxing-stories](https://github.com/MarchBeta2087/qunxing-stories)。
 
-另外，如果你要投稿故事，请确保你的故事采用 CC0、CC BY 4.0 或 CC BY-SA 4.0 许可证，这是为了确保用户能够自由阅读、修改、分发故事集中的故事。
+另外，如果你要投稿故事，请确保你的故事采用 CC0、CC BY 4.0 或 CC BY-SA 4.0 许可证。这并非设定本身及其 CC0 许可证的要求，而是故事集的规则，为的是确保用户能够自由阅读、修改、分发故事集中的故事。
