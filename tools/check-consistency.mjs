@@ -13,7 +13,7 @@
 //   4. 正文声明与表格推导值一致（总数、占比、极值班级、社团分裂数量、目录锚点、相对链接）
 //   5. 外校案例的统计口径、截止日期、关键事实与详细程度
 //   6. 许可证边界（CC0 与 tools/ 的 AGPL-3.0-or-later、AGPL 全文、SPDX 文件头）
-//   7. v3.3.1 故事集与主干道说明、v3.4.0 新生礼物与群星Laptop 配置及版本记录一致性
+//   7. v3.3.1 故事集与主干道说明、v3.4.0 新生礼物/群星Laptop 配置、发放领取、入学教育与保修升级检查
 // 该脚本不修改任何文件，只报告问题。
 
 import { readFileSync, existsSync, readdirSync } from "node:fs";
@@ -728,18 +728,69 @@ if (q) {
   else {
     for (const kw of [
       "每名学生入学或转入群星中学时",
+      "橄榄绿",
+      "三个同心圆",
+      "四芒星",
+      "校训",
+      "校歌《闪耀自我》",
+      "可回收",
       "入学通知书两份",
+      "学校存档联",
+      "学生留存联",
       "学生卡一张",
       "《群星中学学生证》一本",
       "《群星中学学生手册》一本",
       "群星Laptop RISC-V 笔记本电脑一台",
       "价值8000元",
       "预装 Trisquel 操作系统",
+      "在校外参加比赛",
+      "学籍与考勤",
     ]) {
       if (!gifts.includes(kw)) fail(files.qunxing, `新生礼物章节缺少“${kw}”`);
     }
     if (gifts.includes("录取通知书")) {
       fail(files.qunxing, "新生礼物章节应使用与“学号、学生卡和邮箱”一致的“入学通知书”，不要写作“录取通知书”");
+    }
+
+    const handout = section(gifts, "发放与领取");
+    if (!handout) fail(files.qunxing, "新生礼物章节缺少“发放与领取”子节");
+    else {
+      for (const kw of [
+        "新生报到日",
+        "转入生到校首日",
+        "新生报到处",
+        "宿舍区服务点",
+        "申请邮寄",
+        "签收",
+        "登记补发",
+        "每张5元",
+        "转学、休学、退学或毕业",
+        "不收回",
+        "回收点",
+      ]) {
+        if (!handout.includes(kw)) fail(files.qunxing, `“发放与领取”子节缺少“${kw}”`);
+      }
+    }
+
+    const firstClass = section(gifts, "新生第一课");
+    if (!firstClass) fail(files.qunxing, "新生礼物章节缺少“新生第一课”子节");
+    else {
+      for (const kw of [
+        "入学教育周",
+        "开学典礼",
+        "校歌《闪耀自我》",
+        "学校沿革",
+        "学生手册",
+        "学号与邮箱规则",
+        "学生卡与校园交通",
+        "CodeMagicCafe",
+        "教务系统登录",
+        "开箱与初始化",
+        "自由软件",
+        "学术诚信",
+      ]) {
+        if (!firstClass.includes(kw)) fail(files.qunxing, `“新生第一课”子节缺少“${kw}”`);
+      }
     }
   }
 
@@ -749,22 +800,36 @@ if (q) {
     if (!laptop.includes("FreedomNyaComputer")) fail(files.qunxing, "群星Laptop 章节未写明定制厂商 FreedomNyaComputer");
     if (!laptop.includes("模块化设计")) fail(files.qunxing, "群星Laptop 章节未写明模块化设计");
     const generations = [
-      { name: "第一代", years: "98年、99年、100年", cpu: "HyperArc A1600", ram: "64GB", ssd: "2TB" },
-      { name: "第二代", years: "101年、102年、103年", cpu: "SeeMoo 2F1000", ram: "96GB", ssd: "4TB" },
+      { name: "第一代", years: "98年、99年、100年", cpu: "HyperArc A1600", ram: "64GB", ssd: "2TB", battery: "99.9Wh" },
+      { name: "第二代", years: "101年、102年、103年", cpu: "SeeMoo 2F1000", ram: "96GB", ssd: "4TB", battery: "99.9Wh" },
     ];
     for (const g of generations) {
       const sub = section(laptop, g.name);
       if (!sub) { fail(files.qunxing, `群星Laptop 章节缺少“${g.name}”子节`); continue; }
       if (!sub.includes(g.years)) fail(files.qunxing, `群星Laptop ${g.name} 未写明对应年份“${g.years}”`);
-      for (const [label, value] of [["处理器", g.cpu], ["内存", g.ram], ["存储", g.ssd]]) {
+      for (const [label, value] of [["处理器", g.cpu], ["内存", g.ram], ["存储", g.ssd], ["电池", g.battery]]) {
         if (!sub.includes(value)) fail(files.qunxing, `群星Laptop ${g.name} 未包含${label}“${value}”`);
       }
       if (!sub.includes("预装 Trisquel 操作系统")) fail(files.qunxing, `群星Laptop ${g.name} 未写明预装 Trisquel 操作系统`);
     }
+
+    const warranty = section(laptop, "保修与升级");
+    if (!warranty) fail(files.qunxing, "群星Laptop 章节缺少“保修与升级”子节");
+    else {
+      for (const kw of [
+        "保修期为五年",
+        "自发放之日起计算",
+        "内存、SSD 与电池均为可更换模块",
+        "升级不影响保修",
+        "毕业后不收回",
+      ]) {
+        if (!warranty.includes(kw)) fail(files.qunxing, `“保修与升级”子节缺少“${kw}”`);
+      }
+    }
   }
 
   for (const line of q.text.split("\n")) {
-    const m = /^- (CPU|RAM|SSD)([：:])(.*)$/.exec(line);
+    const m = /^- (CPU|RAM|SSD|电池)([：:])(.*)$/.exec(line);
     if (!m) continue;
     if (m[2] !== "：") fail(files.qunxing, `硬件列表 ${m[1]} 行应使用中文冒号“：”，实际为“${line}”`);
     if (/[(),]/.test(m[3])) fail(files.qunxing, `硬件列表 ${m[1]} 行应使用中文逗号与括号，实际为“${line}”`);
