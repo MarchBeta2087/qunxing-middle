@@ -1,8 +1,8 @@
 # 群星中学设定 README
 
-By MarchBeta2087, 2027.01.02, v3.5.0
+By MarchBeta2087, 2027.01.02, v3.6.0
 
-链接：[MarchBeta2087/qunxing-middle](https://github.com/MarchBeta2087/qunxing-middle)
+链接：GitHub [MarchBeta2087/qunxing-middle](https://github.com/MarchBeta2087/qunxing-middle)，Codeberg 镜像 [MarchBeta2087/qunxing-middle](https://codeberg.org/MarchBeta2087/qunxing-middle)。除 GitHub 外，也可以通过电子邮件或 Codeberg 贡献，见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
 ## 文档索引
 
@@ -15,9 +15,11 @@ By MarchBeta2087, 2027.01.02, v3.5.0
 - 南岭省地级市映射表：[mapping/prefecture-level-44.md](mapping/prefecture-level-44.md)
 - 千岭省地级市映射表：[mapping/prefecture-level-52.md](mapping/prefecture-level-52.md)
 - 版本变更记录：[CHANGELOG.md](CHANGELOG.md)
-- 版本发布说明（GitHub Release 正文来源）：[v3.5.0](docs/release-notes/v3.5.0.md)
+- 版本发布说明（GitHub Release 正文来源）：[v3.6.0](docs/release-notes/v3.6.0.md)
 - 校验工具与 AGPL-3.0-or-later 许可证说明：[tools/README.md](tools/README.md)
 - 贡献指南：[CONTRIBUTING.md](CONTRIBUTING.md)
+- AI 辅助贡献政策：[USE_OF_AI.md](USE_OF_AI.md)
+- 维护者 GPG 公钥：[MarchBeta2087_0x6BAFE14DB2693ABA_public.asc](MarchBeta2087_0x6BAFE14DB2693ABA_public.asc)
 
 ## Q1：这是什么？
 
@@ -55,7 +57,9 @@ By MarchBeta2087, 2027.01.02, v3.5.0
 
 ## Q4：我可以修改本设定吗？
 
-完全可以！除 `tools/` 目录外，本仓库的设定文本、文档与校验配置（包括 `qunxing.md`、`student_amount.md`、`mapping/`、`README.md`、`CONTRIBUTING.md`、`CHANGELOG.md`、`docs/`、`package.json`、`package-lock.json`、`.markdownlint.yml` 等）以 [CC0 1.0 Universal](LICENSE)（公有领域让渡）发布。
+完全可以！除 `tools/` 目录外，本仓库的设定文本、文档与贡献政策（包括 `qunxing.md`、`student_amount.md`、`mapping/`、`README.md`、`CONTRIBUTING.md`、`USE_OF_AI.md`、`CHANGELOG.md`、`docs/`）与校验配置（`package.json`、`package-lock.json`、`.markdownlint.yml` 等）以 [CC0 1.0 Universal](LICENSE)（公有领域让渡）发布。
+
+仓库根目录下的 `MarchBeta2087_0x6BAFE14DB2693ABA_public.asc` 是维护者的 GPG 公钥本体，属于原样发布的密钥数据，不是设定内容，也不构成对仓库任何部分的许可证变更。
 
 许可证按目录区分：`tools/` 目录下的校验脚本与说明另以 [GNU Affero 通用公共许可证第三版或后续版本（AGPL-3.0-or-later）](tools/LICENSE) 发布，详见 [tools/README.md](tools/README.md)。`tools` 的 AGPL-3.0-or-later 许可证适用于该目录中受版权保护的代码、注释与文档，并不影响独立创作的设定文本：修改、续写或转载设定文本时，只要不把 `tools` 中的代码、注释或其他文本大段复制进设定（即不实质性复制 `tools` 中受版权保护的表达），设定仍然可以保持 CC0，无需遵守 AGPL。若确实大段复制了 `tools` 的文本，被复制的部分仍须遵守 AGPL-3.0-or-later，但这不会改变其余独立创作设定文本的 CC0 状态。
 

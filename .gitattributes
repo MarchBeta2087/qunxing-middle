@@ -5,6 +5,7 @@
 *.yml   text
 *.yaml  text
 *.txt   text
+*.asc   text eol=lf
 LICENSE text
 
 # 图片等二进制文件不做换行转换

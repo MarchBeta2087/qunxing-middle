@@ -66,12 +66,16 @@ node tools/check-consistency.mjs
 
 - Markdown 表格的列数一致性与单元格可辨读性（例如一个单元格内不得混排两个数值）；
 - 标点与文本卫生（四连破折号、行尾空白、结尾换行、班级编号的半角括号；其他非班级的半角括号只作提示）；
+- 设定正文是否残留“（需要补充）”一类的占位标记（CHANGELOG 与发布说明要把清除占位写进历史，不受此条约束）；
 - 跨表数据一致性（年段表、原籍省级/地级表、毕业生表、高考占比表、投资表、各班人数表，以及五张地级市映射表的标题、省份对应、现实世界地级行政区名称与顺序、跨表重名）；
 - 正文声明与表格推导值是否吻合（学生总数、占比、极值班级、教学楼数量、社团分裂数量算式）；
+- 各班人数表注 2 的每一个查表示例：IDX 加行头加数是否等于班级号、示例结论里的班级是否与被查班级一致、按示例写明的毕业年份定位到表格行后人数是否吻合；
 - 外校案例的统计口径、截止日期、关键事实与详细程度；
 - 新生礼物与礼盒外观、发放领取流程、新生第一课、服务器与群星Laptop 的 GNU Boot／GPLv2 Only 说明、群星Laptop 两代配置与发放对象、保修与升级及硬件列表的中文标点；
+- CodeMagicCafe 与 NyaCodeOven 的沿革与规模数据的截止日期，以及 NyaCodeOven、群星教务系统两处“无JS版本”是否沿用同一条 `nojs.` 域名约定；
 - 故事集入口与投稿许可证说明（README Q7）、README 文档索引中的映射表入口、交通章节的九条“内部主干道”表述；
-- README 版本行、文档索引、CHANGELOG 当前条目与发布说明标题之间的版本一致性；
+- README 版本行、文档索引、CHANGELOG 当前条目与发布说明标题之间的版本一致性；`docs/release-notes/` 下的每一份发布说明还会核对标题版本号是否与文件名一致、标题日期是否与 CHANGELOG 吻合；
+- AI 辅助贡献政策（`USE_OF_AI.md`）是否被 README 与 CONTRIBUTING 指向，GPG 公钥文件与文档记录的指纹、密钥 ID 是否吻合，贡献邮箱是否为有效的 `mailto:` 链接，Codeberg 镜像入口是否存在；
 - 目录锚点与相对链接是否有效；
 - 许可证边界（`tools/LICENSE` 的 AGPL 全文、SPDX 文件头，以及 README、CONTRIBUTING、tools/README 中 AGPL-3.0-or-later 与 CC0 的范围说明）。
 
@@ -158,3 +162,32 @@ gh release create vX.Y.Z --title vX.Y.Z --notes-file docs/release-notes/vX.Y.Z.m
 ## 不确定时怎么办
 
 如果你不确定某项修改是否合适，可以先开 Issue 讨论，不必直接提交 PR。
+
+## 通过邮箱贡献
+
+除了 GitHub，你也可以用电子邮件提交修改：把补丁发到 [pixeltenth9@gmail.com](mailto:pixeltenth9@gmail.com)。
+
+推荐用 `git format-patch` 生成补丁，连同一个简短说明一起发送：
+
+```sh
+git checkout -b fix/student-id-rule
+# ...修改并提交...
+git format-patch main --stdout > v3.6.0-email.patch
+```
+
+维护者会用 `git am` 把它并入仓库，因此补丁的提交说明和作者信息会保留。不便使用 Git 时，直接附上修改后的文件或写明“哪个文件、哪一节、原文改成了什么”也可以。
+
+如果希望别人能验证你的邮件确实出自你手，可以用下面这把密钥沟通：
+
+- GPG 指纹：`6083E48526191A0AD8AD0F3C6BAFE14DB2693ABA`
+- 公钥文件：[MarchBeta2087_0x6BAFE14DB2693ABA_public.asc](MarchBeta2087_0x6BAFE14DB2693ABA_public.asc)
+
+## 通过 Codeberg 贡献
+
+本仓库在 Codeberg 上有镜像：<https://codeberg.org/MarchBeta2087/qunxing-middle>。Codeberg 端的 Issue 与 Pull Request 同样会被处理；设定内容、许可证和本指南对两个平台一并适用，不必在两边重复提交同一个 PR。
+
+需要注意的是，CI 目前只在 GitHub 端运行（见 `.github/workflows/docs-check.yml`）。从 Codeberg 提交 PR 时，请在本地先跑一遍 `node tools/check-consistency.mjs`、`node tools/self-test.mjs` 与 `npm run lint:md`。
+
+## 关于 AI 辅助贡献
+
+本仓库对是否使用 AI 辅助贡献的政策见 [USE_OF_AI.md](USE_OF_AI.md)。简而言之：允许用 AI 订正错误、检查问题、补充内容、编写脚本与 `CHANGELOG.md`，但不接受不经判断、直接从 AI 输出抄写大段内容。
