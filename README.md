@@ -1,6 +1,6 @@
 # 群星中学设定 README
 
-By MarchBeta2087, 2027.01.02, v3.4.0
+By MarchBeta2087, 2027.01.02, v3.5.0
 
 链接：[MarchBeta2087/qunxing-middle](https://github.com/MarchBeta2087/qunxing-middle)
 
@@ -9,9 +9,13 @@ By MarchBeta2087, 2027.01.02, v3.4.0
 - 设定正文：[qunxing.md](qunxing.md)
 - 各班学生数量一览：[student_amount.md](student_amount.md)
 - 省级行政区映射表：[mapping/provinces.md](mapping/provinces.md)
+- 太恒省地级市映射表：[mapping/prefecture-level-14.md](mapping/prefecture-level-14.md)
+- 钱川省地级市映射表：[mapping/prefecture-level-33.md](mapping/prefecture-level-33.md)
 - 东溟省地级市映射表：[mapping/prefecture-level-37.md](mapping/prefecture-level-37.md)
+- 南岭省地级市映射表：[mapping/prefecture-level-44.md](mapping/prefecture-level-44.md)
+- 千岭省地级市映射表：[mapping/prefecture-level-52.md](mapping/prefecture-level-52.md)
 - 版本变更记录：[CHANGELOG.md](CHANGELOG.md)
-- 版本发布说明（GitHub Release 正文来源）：[v3.4.0](docs/release-notes/v3.4.0.md)
+- 版本发布说明（GitHub Release 正文来源）：[v3.5.0](docs/release-notes/v3.5.0.md)
 - 校验工具与 AGPL-3.0-or-later 许可证说明：[tools/README.md](tools/README.md)
 - 贡献指南：[CONTRIBUTING.md](CONTRIBUTING.md)
 
@@ -28,6 +32,8 @@ By MarchBeta2087, 2027.01.02, v3.4.0
 省级行政区映射表详见 [mapping/provinces.md](mapping/provinces.md)。
 
 东溟省各地级市映射表详见 [mapping/prefecture-level-37.md](mapping/prefecture-level-37.md)，37对应的是中国的山东省（设定中东溟省）。
+
+其余已建立的地级市映射表同样以现实世界的地级行政区为参照：太恒省（14，山西省）、钱川省（33，浙江省）、南岭省（44，广东省）、千岭省（52，贵州省）。
 
 当然，本设定中的京都市，并非指日本的京都市，这一点需要注意。
 

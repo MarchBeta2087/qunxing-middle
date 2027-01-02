@@ -8,6 +8,29 @@
 
 > **许可证范围提示**：自 v3.2.0 起，`tools/` 目录下的代码、注释与文档以 AGPL-3.0-or-later 授权，其余设定文本、文档与校验配置仍按 CC0 1.0 发布。下方 v3.2.0 之前的条目保留了当时的许可证表述，仅为历史记录；当前范围以 [README.md](README.md#q4我可以修改本设定吗) 与 [tools/README.md](tools/README.md) 为准。
 
+## [v3.5.0] - 2027-01-02
+
+### 新增
+
+- `qunxing.md`：服务器章节补充 103 年 7 月 29 日新服务器的软件说明——使用以 GNU GPLv3+ 许可发布的 GNU Boot 作为 BIOS/UEFI 启动固件，以替代专有的启动固件；所有内核驱动均为 GNU GPLv2 Only 许可的自由软件。
+- `qunxing.md`：群星Laptop 章节补充 GNU Boot 与驱动许可说明；两代机型的发放对象按“入学或转入”年份明确为 98-100 年与 101-103 年。
+- `mapping/prefecture-level-14.md`、`mapping/prefecture-level-33.md`、`mapping/prefecture-level-44.md`、`mapping/prefecture-level-52.md`：新增太恒省（山西省）、钱川省（浙江省）、南岭省（广东省）、千岭省（贵州省）地级市映射表；README 文档索引与 Q2 同步补充。
+- `docs/release-notes/v3.5.0.md`：作为 v3.5.0 的 GitHub Release 正文来源；README 与 CHANGELOG 同步更新。
+- 校验脚本：新增四张地级市映射表的标题、省份对应、现实世界地级行政区名称与顺序、跨表重名及 README 索引检查，并检查服务器与群星Laptop 的 GNU Boot、GNU GPLv3+、GNU GPLv2 Only 和内核驱动说明；反向自测新增对应植入用例。
+
+### 变更
+
+- `qunxing.md`：内部主干道“丰盈路”更名为“丰饶路”，九条主干道列表与道路说明同步修改；校验器与反向测试中的道路清单同步更新。
+- `README.md`：版本行更新为 `v3.5.0`，文档索引与 Q2 增加四张新映射表的入口及与现实世界省级行政区的对应关系。
+- `qunxing.md`：青龙国的英文全称补上定冠词 `the`；“新生第一课”与“保修与升级”统一使用“群星Laptop”的引号写法。
+- `qunxing.md`：教务系统许可证句恢复完整的“GNU Affero 通用公共许可证第三版或后续版本”名称，并保留简称“GNU AGPLv3+”。
+
+### 修复
+
+- `qunxing.md`：修正群星Laptop 代际说明中“发到的是……为第某代”的句式错误，统一为“领到的是第某代‘群星Laptop’”。
+- `qunxing.md`：修正服务器与群星Laptop 固件、驱动段落的标点与病句，去掉“不含任何专有固件”和“GNU/Linux 要求……”等过宽表述，明确 GNU Boot 用于替代专有的启动固件、Linux 内核驱动采用 GNU GPLv2 Only。
+- 校验器：修正仍把旧路名“丰盈路”当作唯一正确名称的问题，并补齐 v3.5.0 的发布说明、CHANGELOG 条目、README 映射表索引与反向测试，避免版本索引和链接悬空。
+
 ## [v3.4.0] - 2027-01-02
 
 ### 新增
