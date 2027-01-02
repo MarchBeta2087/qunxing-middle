@@ -13,9 +13,12 @@
 //   4. 正文声明与表格推导值一致（总数、占比、极值班级、社团分裂数量、目录锚点、相对链接）
 //   5. 外校案例的统计口径、截止日期、关键事实与详细程度
 //   6. 许可证边界（CC0 与 tools/ 的 AGPL-3.0-or-later、AGPL 全文、SPDX 文件头）
-//   7. v3.3.1–v3.5.0 故事集与主干道说明、新生礼物/群星Laptop 配置、服务器 GNU Boot、发放领取、入学教育与保修升级、地级市映射表检查
+//   7. v3.3.1–v3.6.0 故事集与主干道说明、新生礼物/群星Laptop 配置、服务器 GNU Boot、发放领取、
+//      入学教育与保修升级、地级市映射表、CodeMagicCafe 与两处“无JS版本”、AI 政策与 GPG 公钥检查
+//   8. 设定正文不残留“需要补充”一类的占位标记
 // 该脚本不修改任何文件，只报告问题。
 
+import { createHash } from "node:crypto";
 import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -39,6 +42,53 @@ const read = (rel) => {
   }
   return readFileSync(p, "utf8").replace(/\r\n/g, "\n");
 };
+
+// 从 ASCII Armor 公钥里算出 v4 主密钥指纹：SHA-1(0x99 || 2 字节长度 || 公钥包体)。
+// 自己走一遍包边界，目的是在“换了密钥但文档里的指纹没跟着改”时报错，
+// 而不是让一个对不上的公钥静静地留在仓库里。只用 Node 内置的 crypto。
+function pgpPrimaryFingerprint(armor) {
+  const m = /-----BEGIN PGP PUBLIC KEY BLOCK-----\n([\s\S]*?)\n-----END PGP PUBLIC KEY BLOCK-----/.exec(armor);
+  if (!m) return null;
+  const lines = [];
+  for (const raw of m[1].split("\n")) {
+    const line = raw.trim();
+    if (line === "") continue;
+    if (line.startsWith("=")) break; // CRC24 校验行，其后再无密钥体
+    if (/^[A-Za-z][A-Za-z-]*:\s/.test(line)) continue; // Armor 头（Version: 等）
+    lines.push(line);
+  }
+  const b64 = lines.join("");
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(b64)) return null;
+  const bytes = Buffer.from(b64, "base64");
+  if (bytes.length < 4 || bytes.toString("base64") !== b64) return null; // 拒绝被改动过的 base64
+  for (let i = 0; i + 1 < bytes.length;) {
+    const tag = bytes[i];
+    if ((tag & 0x80) === 0) return null;
+    let type, len, start;
+    if (tag & 0x40) {
+      type = tag & 0x3f;
+      const l0 = bytes[i + 1];
+      if (l0 < 128) { len = l0; start = i + 2; }
+      else if (l0 < 255) { len = ((l0 & 0x7f) << 8) + bytes[i + 2]; start = i + 3; }
+      else if (i + 5 < bytes.length) { len = bytes.readUInt32BE(i + 2); start = i + 6; }
+      else return null;
+    } else {
+      type = (tag >> 2) & 0x0f;
+      const lt = tag & 0x03;
+      if (lt === 0) { len = bytes[i + 1]; start = i + 2; }
+      else if (lt === 1 && i + 2 < bytes.length) { len = bytes.readUInt16BE(i + 1); start = i + 3; }
+      else if (lt === 2 && i + 4 < bytes.length) { len = bytes.readUInt32BE(i + 1); start = i + 5; }
+      else return null; // 长度到文件尾或越界，无法定界
+    }
+    const body = bytes.subarray(start, start + len);
+    if (body.length !== len) return null;
+    if (type === 6) return body[0] === 4
+      ? createHash("sha1").update(Buffer.concat([Buffer.from([0x99, (len >> 8) & 0xff, len & 0xff]), body])).digest("hex").toUpperCase()
+      : null;
+    i = start + len;
+  }
+  return null;
+}
 
 // 解析表格/正文中的数值：容忍千分位、空格、百分号与“约”
 const N = (s) => Number(String(s).replace(/[,，\s%约]/g, ""));
@@ -134,6 +184,23 @@ function proseLines(text) {
   return out;
 }
 
+// 抹掉围栏代码块与行内代码，但保留链接写法本身：用于链接检查。
+// 文档里常有“示例性的坏链接”（例如 CHANGELOG 记述某次修正时把原样写法放进行内代码），
+// 把它们当真链接去解析会误报。
+function nonCodeLines(text) {
+  const out = [];
+  let fenced = false;
+  for (const line of text.split("\n")) {
+    if (/^\s*```/.test(line)) {
+      fenced = !fenced;
+      out.push("");
+      continue;
+    }
+    out.push(fenced ? "" : line.replace(/`[^`\n]*`/g, ""));
+  }
+  return out;
+}
+
 // GitHub 锚点规则：转小写、去标点（保留字母/数字/空格/连字符/下划线）、空格转连字符
 const ghAnchor = (heading) =>
   heading
@@ -142,12 +209,37 @@ const ghAnchor = (heading) =>
     .trim()
     .replace(/\s+/g, "-");
 
+/* ------------------ 发布说明的收集（不再写死版本号） ------------------ */
+
+// 历史版本在这里逐个写死，是过去每次发版都要回来改一次这个表的原因：漏改一行的话，
+// “当前版本”的判定会静静地指向上一个版本，校验照样报 0 错误。改为按目录实际存在的文件收集，
+// 语义化倒序排列，最新的那份即当前发布说明，发版时不必再改本脚本。
+const cmpVersionDesc = (a, b) => {
+  const pa = a.match(/\d+/g).map(Number);
+  const pb = b.match(/\d+/g).map(Number);
+  for (let i = 0; i < 3; i += 1) {
+    if ((pa[i] ?? 0) !== (pb[i] ?? 0)) return (pb[i] ?? 0) - (pa[i] ?? 0);
+  }
+  return 0;
+};
+
+const releaseNoteFiles = (() => {
+  const dir = resolve(root, "docs/release-notes");
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir)
+    .filter((n) => /^v\d+\.\d+\.\d+\.md$/.test(n))
+    .map((n) => n.replace(/\.md$/, ""))
+    .sort(cmpVersionDesc)
+    .map((v) => `docs/release-notes/${v}.md`);
+})();
+
 /* ------------------------ 1. 表格结构与可读性 ------------------------ */
 
 const files = {
   qunxing: "qunxing.md",
   readme: "README.md",
   contributing: "CONTRIBUTING.md",
+  useOfAi: "USE_OF_AI.md",
   student: "student_amount.md",
   provinces: "mapping/provinces.md",
   prefectures: "mapping/prefecture-level-37.md",
@@ -158,12 +250,9 @@ const files = {
   changelog: "CHANGELOG.md",
   license: "LICENSE",
   toolsReadme: "tools/README.md",
-  releaseNotes: "docs/release-notes/v3.5.0.md",
-  releaseNotesPrev: "docs/release-notes/v3.4.0.md",
-  releaseNotesPrev1: "docs/release-notes/v3.3.1.md",
-  releaseNotesPrev2: "docs/release-notes/v3.3.0.md",
-  releaseNotesPrev3: "docs/release-notes/v3.2.0.md",
-  releaseNotesPrev4: "docs/release-notes/v3.1.0.md",
+  gpgKey: "MarchBeta2087_0x6BAFE14DB2693ABA_public.asc",
+  // 发布说明：releaseNotes 为当前（版本号最大）的一份，其余按 releaseNote1、releaseNote2… 收集
+  ...Object.fromEntries(releaseNoteFiles.map((rel, i) => [i === 0 ? "releaseNotes" : `releaseNote${i}`, rel])),
 };
 
 const src = {};
@@ -221,6 +310,20 @@ for (const rel of markdownFiles()) {
       const fixed = m[0].replace("(", "（").replace(")", "）");
       fail(rel, `第 ${i + 1} 行班级编号使用了半角括号“${m[0]}”，应改为全角“${fixed}”`);
     }
+  });
+}
+
+// 设定正文里不保留“（需要补充）”一类的占位标记：这类记号一旦进了 main，通常就没人回来填。
+// 只查设定正文（qunxing.md、student_amount.md、mapping/）：README、CONTRIBUTING、CHANGELOG
+// 与发布说明是在说明“禁止残留占位”这件事本身，引用记号是必要的，不该被自己的规则绊倒。
+const PLACEHOLDER = /(（需要补充）|（待补充）|需要补充|待补充|\bTODO\b|\bTBD\b|\bFIXME\b)/;
+for (const rel of markdownFiles()) {
+  if (!(rel === "qunxing.md" || rel === "student_amount.md" || rel.startsWith("mapping/"))) continue;
+  const t = read(rel);
+  if (t === null) continue;
+  proseLines(t).forEach((line, i) => {
+    const m = PLACEHOLDER.exec(line);
+    if (m) fail(rel, `第 ${i + 1} 行残留占位标记“${m[1]}”，设定正文要么把内容写实，要么删掉该段`);
   });
 }
 
@@ -717,14 +820,41 @@ if (sa && gradeTotals) {
       }
     }
     if (!/本表数据截止至\s*103年9月30日/.test(sa.text)) fail(files.student, "未注明本表数据截止日期");
-    // 查表示例：高二（56）班 = IDX 042 + 列 +14
-    const example = /高二[（(](\d+)[）)]班对应的IDX值是(\d+)，行头加数为\+(\d+)，查找可得.*?数量为(\d+)名/.exec(sa.text);
-    if (example) {
-      const [_, cls, idx, off, num] = [, N(example[1]), N(example[2]), N(example[3]), N(example[4])];
-      if (idx + off !== cls) fail(files.student, `查表示例 ${idx}+${off} ≠ ${cls} 班`);
-      const cell = (byYear["105"] ?? []).find((c) => c.cls === cls);
-      if (!cell || cell.num !== num) fail(files.student, `查表示例称 ${cls} 班为 ${num} 名，表中实际为 ${cell ? cell.num : "无此班级"}`);
-    } else warn(files.student, "未找到查表示例，无法校验查表方法说明");
+
+    // 查表示例：按“IDX + 行头加数 = 班级号”复核算式，再用示例写明的毕业年份定位表格行核对人数。
+    // 只认第一条示例会让改写后的第二条、第三条无人校验，这里逐条解析。
+    const exLines = sa.text.split("\n").filter((l) => /^\s+- /.test(l) && l.includes("对应的IDX值是") && l.includes("查找可得"));
+    if (!exLines.length) {
+      fail(files.student, "注 2 未给出可解析的查表示例，无法校验查表方法说明");
+    }
+    for (const line of exLines) {
+      const head = /- (高[一二三]|\d{3}届)[（(](\d+)[）)]班/.exec(line);
+      const idxM = /对应的IDX值是(\d+)/.exec(line);
+      const offM = /行头加数为\+(\d+)/.exec(line);
+      const gradM = /毕业年份\*{0,2}为(\d{3})年/.exec(line) ?? /已在\*{0,2}(\d{3})年毕业/.exec(line);
+      const tailM = /查找可得(?:(高[一二三]|\d{3}届)[（(](\d+)[）)]班)?学生数量为(\d+)名/.exec(line);
+      if (!head || !idxM || !offM || !gradM || !tailM) {
+        fail(files.student, `查表示例无法解析，请按“某（NN）班……对应的IDX值是NNN，行头加数为+NN，查找可得……学生数量为NNN名”改写：${line.trim()}`);
+        continue;
+      }
+      const grade = head[1];
+      const cls = N(head[2]);
+      const [idx, off, grad, num] = [N(idxM[1]), N(offM[1]), N(gradM[1]), N(tailM[3])];
+      if (idx + off !== cls) fail(files.student, `查表示例的 IDX ${idx} + 行头加数 ${off} ≠ 班级号 ${cls}：${line.trim()}`);
+      if (tailM[2] && (N(tailM[2]) !== cls || tailM[1] !== grade)) {
+        fail(files.student, `查表示例开头是 ${grade}（${cls}）班，结论处却写作 ${tailM[1]}（${tailM[2]}）班`);
+      }
+      const row = byYear[String(grad)];
+      if (!row) { fail(files.student, `查表示例引用了表里不存在的毕业年份 ${grad} 年`); continue; }
+      if (/^高[一二三]$/.test(grade)) {
+        const want = noteMap.find((g) => g[1] === grade);
+        if (!want) fail(files.student, `注释没有给出 ${grade} 的毕业年份，示例却引用了它`);
+        else if (N(want[2]) !== grad) fail(files.student, `示例把 ${grade}（${cls}）班归到毕业年份 ${grad} 年，注释里 ${grade} 的毕业年份是 ${want[2]} 年`);
+      }
+      const cell = row.find((c) => c.cls === cls);
+      if (!cell) { fail(files.student, `查表示例称 ${grade}（${cls}）班在毕业年份 ${grad} 年，表中没有这个班级`); continue; }
+      if (cell.num !== num) fail(files.student, `查表示例称 ${grade}（${cls}）班为 ${num} 名，毕业年份 ${grad} 年的表中实为 ${cell.num} 名`);
+    }
   }
 }
 
@@ -752,7 +882,8 @@ for (const { rel, text } of Object.values(src)) {
       if (!listed.has(a)) fail(rel, `章节“${s.title}”（第 ${s.line} 行）未列入目录`);
     }
   }
-  for (const m of text.matchAll(/\[([^\]]+)\]\(([^)\s]+)\)/g)) {
+  // 行内代码与围栏里的示例链接不算链接（CHANGELOG 记述某次链接修正时会原样引用坏写法）。
+  for (const m of nonCodeLines(text).join("\n").matchAll(/\[([^\]]+)\]\(([^)\s]+)\)/g)) {
     const target = m[2];
     if (/^https?:\/\//.test(target)) continue;
     if (/^mailto:/.test(target)) continue;
@@ -761,7 +892,9 @@ for (const { rel, text } of Object.values(src)) {
       if (anchor && !headings.includes(anchor)) fail(rel, `同文件内锚点 #${anchor} 不存在`);
       continue;
     }
-    const abs = resolve(dirname(rel), pathPart);
+    // 以仓库根目录为基准拼接：rel 本身是相对 root 的路径，若按 process.cwd() 解析，
+    // 从其他目录运行本脚本就会冒出一堆“链接目标不存在”的假错误。
+    const abs = resolve(root, dirname(rel), pathPart);
     if (!existsSync(abs)) { fail(rel, `链接目标 ${pathPart} 不存在`); continue; }
     if (anchor && /\.(md|txt)$/i.test(pathPart)) {
       // 用解析后的绝对路径读取：链接可能从 docs/ 等子目录出发，不能再按仓库根目录拼接。
@@ -773,7 +906,7 @@ for (const { rel, text } of Object.values(src)) {
   }
 }
 
-/* --------- 7. v3.3.1–v3.5.0 内容与版本一致性 --------- */
+/* --------- 7. v3.3.1–v3.6.0 内容与版本一致性 --------- */
 
 if (q) {
   const traffic = section(q.text, "交通");
@@ -816,7 +949,7 @@ if (q) {
       "学生卡一张",
       "《群星中学学生证》一本",
       "《群星中学学生手册》一本",
-      "群星Laptop RISC-V 笔记本电脑一台",
+      "“群星Laptop”RISC-V 笔记本电脑一台",
       "价值8000元",
       "预装 Trisquel 操作系统",
       "在校外参加比赛",
@@ -909,11 +1042,99 @@ if (q) {
     }
   }
 
-  for (const line of q.text.split("\n")) {
+for (const line of q.text.split("\n")) {
     const m = /^- (CPU|RAM|SSD|电池)([：:])(.*)$/.exec(line);
     if (!m) continue;
     if (m[2] !== "：") fail(files.qunxing, `硬件列表 ${m[1]} 行应使用中文冒号“：”，实际为“${line}”`);
     if (/[(),]/.test(m[3])) fail(files.qunxing, `硬件列表 ${m[1]} 行应使用中文逗号与括号，实际为“${line}”`);
+  }
+}
+
+/* --------- 7.1 v3.6.0：CodeMagicCafe、NyaCodeOven 与两处无JS版本 --------- */
+
+if (q) {
+  const cafe = section(q.text, "CodeMagicCafe");
+  if (!cafe) fail(files.qunxing, "缺少“CodeMagicCafe”章节");
+  else {
+    for (const kw of ["99年4月上线", "`git.cmc.dmqxzx.edu.ql`", "Gitea", "MIT", "103年5月17日", "NyaCodeOven"]) {
+      if (!cafe.includes(kw)) fail(files.qunxing, `CodeMagicCafe 章节缺少“${kw}”`);
+    }
+    if (!/截至103年9月30日/.test(cafe)) fail(files.qunxing, "CodeMagicCafe 章节的规模数据没有注明截止日期");
+
+    const oven = section(cafe, "NyaCodeOven");
+    if (!oven) fail(files.qunxing, "CodeMagicCafe 章节缺少“NyaCodeOven”子节");
+    else {
+      for (const kw of [
+        "101年4月",
+        // 取整句而不是“C++93”“纯原生JavaScript”两个散词：时间线里还会再出现这两个词，
+        // 散词检查被改写一处也照样命中，等于没检查（反向测试就是这么抓出来的）。
+        "采用C++93和纯原生JavaScript编写",
+        "不引入第三方JavaScript框架",
+        "GNU Affero 通用公共许可证第三版或后续版本",
+        "GNU AGPLv3+",
+        "103年4月28日",
+        "v1.0.0",
+        "103年5月17日",
+      ]) {
+        if (!oven.includes(kw)) fail(files.qunxing, `“NyaCodeOven”子节缺少“${kw}”`);
+      }
+    }
+  }
+
+  // 两处无JS版本要沿用同一条域名约定，否则读者得记两套规则
+  const NOJS_RULE = "无JS版本的访问方式是在常规版本的域名上再加上 `nojs.` 的前缀";
+  const nojsCases = [
+    { title: "无JS版本", domain: "nojs.git.cmc.dmqxzx.edu.ql" },
+    { title: "群星教务系统的无JS版本", domain: "nojs.aas.dmqxzx.edu.ql" },
+  ];
+  for (const c of nojsCases) {
+    const body = section(q.text, c.title);
+    if (!body) { fail(files.qunxing, `缺少“${c.title}”子节`); continue; }
+    if (!body.includes(NOJS_RULE)) fail(files.qunxing, `“${c.title}”没有写明统一的域名约定“${NOJS_RULE}”`);
+    if (!body.includes("`" + c.domain + "`")) fail(files.qunxing, `“${c.title}”缺少无JS版本地址示例 ${c.domain}`);
+    if (!/服务端/.test(body) || !/表单/.test(body)) fail(files.qunxing, `“${c.title}”没有说明无JS版本靠服务端渲染与表单提交工作`);
+  }
+}
+
+/* --------- 7.2 v3.6.0：AI 政策、邮箱公钥与 Codeberg 入口 --------- */
+
+{
+  const ai = src.useOfAi;
+  if (ai) {
+    for (const kw of ["以下贡献方式可接受", "以下贡献方式不可接受", "直接从 AI 输出抄写大段内容，而不经任何修改"]) {
+      if (!ai.text.includes(kw)) fail(ai.rel, `AI 辅助贡献政策缺少“${kw}”`);
+    }
+  }
+
+  const ct = src.contributing;
+  if (ct) {
+    if (!ct.text.includes("[pixeltenth9@gmail.com](mailto:pixeltenth9@gmail.com)")) {
+      fail(ct.rel, "邮箱要写成 mailto 链接：裸域名会被当成仓库内的相对路径，链接目标并不存在");
+    }
+    if (!ct.text.includes(`(${files.gpgKey})`)) fail(ct.rel, "没有链接到仓库内的 GPG 公钥文件");
+    if (!ct.text.includes("https://codeberg.org/MarchBeta2087/qunxing-middle")) fail(ct.rel, "缺少 Codeberg 镜像入口");
+    if (!/format-patch/.test(ct.text)) fail(ct.rel, "邮件贡献要说明 git format-patch 补丁流程");
+    if (!ct.text.includes("[USE_OF_AI.md](USE_OF_AI.md)")) fail(ct.rel, "没有指向 USE_OF_AI.md 的 AI 辅助贡献政策");
+  }
+
+  const rd = src.readme;
+  if (rd) {
+    if (!rd.text.includes("[USE_OF_AI.md](USE_OF_AI.md)")) fail(rd.rel, "文档索引缺少 USE_OF_AI.md");
+    if (!rd.text.includes("`USE_OF_AI.md`")) fail(rd.rel, "Q4 的 CC0 覆盖范围没有列入 USE_OF_AI.md");
+    if (!rd.text.includes("codeberg.org/MarchBeta2087/qunxing-middle")) fail(rd.rel, "顶部链接缺少 Codeberg 镜像");
+    if (!rd.text.includes(`(${files.gpgKey})`)) fail(rd.rel, "文档索引缺少 GPG 公钥文件入口");
+  }
+
+  // 公钥文件与文档里记录的指纹必须互相吻合：换密钥而忘了改文档，是最不容易发现的漂移
+  const key = src.gpgKey;
+  if (key) {
+    const fpr = pgpPrimaryFingerprint(key.text);
+    if (!fpr) fail(key.rel, "无法从公钥文件解析出 v4 主密钥指纹（Armor 内容或包结构被改动过）");
+    else {
+      if (ct && !ct.text.includes(fpr)) fail(ct.rel, `CONTRIBUTING 记录的指纹与公钥文件的实际指纹 ${fpr} 不一致`);
+      const keyId = fpr.slice(24);
+      if (!key.rel.toUpperCase().includes(keyId)) fail(key.rel, `文件名要包含密钥 ID ${keyId}（指纹的后 16 位）`);
+    }
   }
 }
 
@@ -940,13 +1161,33 @@ if (q) {
       if (src.changelog && !src.changelog.text.includes(`## [${version}] - ${date}`)) {
         fail(src.changelog.rel, `CHANGELOG 缺少当前版本条目“## [${version}] - ${date}”`);
       }
-      if (src.releaseNotes) {
-        if (src.releaseNotes.rel !== expectedReleaseNote) {
-          fail(src.releaseNotes.rel, `校验器读取的当前发布说明应为 ${expectedReleaseNote}，实际为 ${src.releaseNotes.rel}`);
-        } else if (!src.releaseNotes.text.startsWith(`# ${version}（${date}）`)) {
-          fail(src.releaseNotes.rel, `发布说明标题应为“# ${version}（${date}）”`);
-        }
+      if (!releaseNoteFiles.includes(expectedReleaseNote)) {
+        fail(expectedReleaseNote, `缺少当前版本 ${version} 的发布说明文件`);
+      } else if (src.releaseNotes && src.releaseNotes.rel !== expectedReleaseNote) {
+        fail(src.releaseNotes.rel, `目录中版本号最高的发布说明应为 ${expectedReleaseNote}，实际为 ${src.releaseNotes.rel}`);
+      } else if (src.releaseNotes && !src.releaseNotes.text.startsWith(`# ${version}（${date}）`)) {
+        fail(src.releaseNotes.rel, `发布说明标题应为“# ${version}（${date}）”`);
       }
+    }
+  }
+
+  // 每一份发布说明都要自洽：标题里的版本与文件名一致，标题里的日期与 CHANGELOG 的条目一致。
+  // 过去只查当前那一份，历史文件的标题写错或漏配条目不会被发现。
+  const logText = src.changelog?.text ?? "";
+  for (const rel of releaseNoteFiles) {
+    const f = Object.values(src).find((s) => s.rel === rel);
+    if (!f) continue;
+    const want = rel.replace(/^docs\/release-notes\//, "").replace(/\.md$/, "");
+    const title = /^# (.+?)\n/.exec(f.text);
+    if (!title) { fail(rel, `首行应为“# ${want}（YYYY-MM-DD）”`); continue; }
+    if (!title[1].startsWith(`${want}（`)) {
+      fail(rel, `发布说明标题的版本应写作 ${want}，实际为“${title[1]}”`);
+      continue;
+    }
+    const dm = /（(\d{4}-\d{2}-\d{2})）$/.exec(title[1]);
+    if (!dm) { fail(rel, `发布说明标题的日期应写作“（YYYY-MM-DD）”，实际为“${title[1]}”`); continue; }
+    if (logText && !logText.includes(`## [${want}] - ${dm[1]}`)) {
+      fail(rel, `CHANGELOG 缺少与该发布说明吻合的条目“## [${want}] - ${dm[1]}”`);
     }
   }
 }

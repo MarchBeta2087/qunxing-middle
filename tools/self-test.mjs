@@ -10,7 +10,7 @@
 // 结果同样是“0 错误”，CI 就会变成假绿灯。本脚本只操作临时目录中的副本，
 // 不修改工作区任何文件；不依赖 PowerShell，任何装有 Node 的平台都可运行。
 
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -20,10 +20,22 @@ const repoRoot = resolve(here, "..");
 const checkerUrl = pathToFileURL(join(here, "check-consistency.mjs")).href;
 
 // 校验脚本会读取或扫描的文件（与 check-consistency.mjs 的 files 表及附加检查一致）
+const RELEASE_NOTES_DIR = "docs/release-notes";
+
+// 发布说明按目录实际内容收集：新增一个版本不必再回来改这张清单，
+// 否则每次发版都要手改 DOCS，漏改就等于让副本里少一个文件、校验凭空报错。
+const releaseNotes = existsSync(join(repoRoot, RELEASE_NOTES_DIR))
+  ? readdirSync(join(repoRoot, RELEASE_NOTES_DIR))
+      .filter((n) => /^v\d+\.\d+\.\d+\.md$/.test(n))
+      .sort()
+      .map((n) => `${RELEASE_NOTES_DIR}/${n}`)
+  : [];
+
 const DOCS = [
   "qunxing.md",
   "README.md",
   "CONTRIBUTING.md",
+  "USE_OF_AI.md",
   "student_amount.md",
   "CHANGELOG.md",
   "mapping/provinces.md",
@@ -37,12 +49,8 @@ const DOCS = [
   "tools/LICENSE",
   "tools/check-consistency.mjs",
   "tools/self-test.mjs",
-  "docs/release-notes/v3.1.0.md",
-  "docs/release-notes/v3.2.0.md",
-  "docs/release-notes/v3.3.0.md",
-  "docs/release-notes/v3.3.1.md",
-  "docs/release-notes/v3.4.0.md",
-  "docs/release-notes/v3.5.0.md",
+  "MarchBeta2087_0x6BAFE14DB2693ABA_public.asc",
+  ...releaseNotes,
 ];
 
 /** 每类植入错误：find 命中数必须 ≥1，否则视为用例失效 */
@@ -74,7 +82,7 @@ const CASES = [
   { n: "发布说明的相对链接失效", f: "docs/release-notes/v3.1.0.md", find: /\.\.\/\.\.\/LICENSE/, to: "../../LICENSEE", kw: "不存在" },
   { n: "发布说明子目录锚点写错", f: "docs/release-notes/v3.1.0.md", find: /\.\.\/\.\.\/README\.md#q4我可以修改本设定吗/, to: "../../README.md#不存在的锚点", kw: "不存在" },
   { n: "班级全角括号回退为半角", f: "qunxing.md", find: /他的高一班级为高一（133）班/, to: "他的高一班级为高一(133)班", kw: "半角括号" },
-  { n: "人数表查表示例括号回退", f: "student_amount.md", find: /例如，高二（56）班对应的IDX值/, to: "例如，高二(56)班对应的IDX值", kw: "半角括号" },
+  { n: "人数表查表示例括号回退", f: "student_amount.md", find: /高二（56）班，\*\*毕业年份\*\*为105年/, to: "高二(56)班，**毕业年份**为105年", kw: "半角括号" },
   { n: "外校公办民办合计不符", f: "qunxing.md", find: /其中，公办学校62所，民办学校23所/, to: "其中，公办学校62所，民办学校24所", kw: "与学校总数" },
   { n: "外校案例日期晚于统计截止", f: "qunxing.md", find: /103年4月30日，该校以/, to: "103年10月30日，该校以", kw: "晚于外校统计截止日期" },
   { n: "清水小学捐赠金额被改", f: "qunxing.md", find: /其中服务器总价值200万元/, to: "其中服务器总价值100万元", kw: "服务器总价值200万元" },
@@ -83,10 +91,10 @@ const CASES = [
   { n: "README Q7 故事集链接写错", f: "README.md", find: /https:\/\/github\.com\/MarchBeta2087\/qunxing-stories/, to: "https://github.com/MarchBeta2087/qunxing-story", kw: "README Q7" },
   { n: "README Q7 漏列投稿许可证", f: "README.md", find: /CC0、CC BY 4\.0 或 CC BY-SA 4\.0 许可证/, to: "CC0 或 CC BY 4.0 许可证", kw: "README Q7" },
   { n: "九条主干道退回笼统道路表述", f: "qunxing.md", find: /群中的内部主干道共九条/, to: "群中的内部道路共九条", kw: "内部主干道" },
-  { n: "README 索引未跟进当前版本", f: "README.md", find: /\[v3\.5\.0\]\(docs\/release-notes\/v3\.5\.0\.md\)/, to: "[v3.4.0](docs/release-notes/v3.4.0.md)", kw: "README 文档索引" },
-  { n: "CHANGELOG 缺当前版本条目", f: "CHANGELOG.md", find: /^## \[v3\.5\.0\] - 2027-01-02\r?\n/m, to: "", kw: "CHANGELOG 缺少当前版本" },
-  { n: "当前发布说明标题日期错误", f: "docs/release-notes/v3.5.0.md", find: /^# v3\.5\.0（2027-01-02）/, to: "# v3.5.0（2027-01-01）", kw: "发布说明标题" },
-  { n: "v3.5.0 发布说明链接失效", f: "docs/release-notes/v3.5.0.md", find: /\(\.\.\/\.\.\/CHANGELOG\.md\)/, to: "(../../CHANGELOG-typo.md)", kw: "不存在" },
+  { n: "README 索引未跟进当前版本", f: "README.md", find: /\[v3\.6\.0\]\(docs\/release-notes\/v3\.6\.0\.md\)/, to: "[v3.5.0](docs/release-notes/v3.5.0.md)", kw: "README 文档索引" },
+  { n: "CHANGELOG 缺当前版本条目", f: "CHANGELOG.md", find: /^## \[v3\.6\.0\] - 2027-01-02\r?\n/m, to: "", kw: "CHANGELOG 缺少当前版本" },
+  { n: "当前发布说明标题日期错误", f: "docs/release-notes/v3.6.0.md", find: /^# v3\.6\.0（2027-01-02）/, to: "# v3.6.0（2027-01-01）", kw: "发布说明标题" },
+  { n: "v3.6.0 发布说明链接失效", f: "docs/release-notes/v3.6.0.md", find: /\(\.\.\/\.\.\/CHANGELOG\.md\)/, to: "(../../CHANGELOG-typo.md)", kw: "不存在" },
   { n: "群星Laptop 目录锚点大小写不符", f: "qunxing.md", find: /\[群星Laptop\]\(#群星laptop\)/, to: "[群星Laptop](#群星Laptop)", kw: "目录锚点" },
   { n: "新生礼物漏列学生卡", f: "qunxing.md", find: /^- 学生卡一张$/m, to: "- 校园卡一张", kw: "新生礼物" },
   { n: "新生礼物使用录取通知书", f: "qunxing.md", find: /^- 入学通知书两份/m, to: "- 录取通知书两份", kw: "入学通知书" },
@@ -111,6 +119,18 @@ const CASES = [
   { n: "新增映射表现实对应写错", f: "mapping/prefecture-level-44.md", find: /\| 三深市 \| 深圳市 \|/, to: "| 三深市 | 广州市 |", kw: "现实世界对应" },
   { n: "新增映射表虚构市名写错", f: "mapping/prefecture-level-14.md", find: /\| 芸川市 \| 运城市 \|/, to: "| 云川市 | 运城市 |", kw: "芸川市" },
   { n: "README 漏索引新增映射表", f: "README.md", find: /^- 太恒省地级市映射表：.*\r?\n/m, to: "", kw: "README 文档索引" },
+  { n: "设定正文残留占位标记", f: "qunxing.md", find: /^### NyaCodeOven$/m, to: "### NyaCodeOven\n\n（需要补充）", kw: "占位标记" },
+  { n: "群星Laptop 引号写法回退", f: "qunxing.md", find: /“群星Laptop”RISC-V 笔记本电脑一台/, to: "群星Laptop RISC-V 笔记本电脑一台", kw: "新生礼物章节缺少" },
+  { n: "NyaCodeOven 语言表述被改", f: "qunxing.md", find: /采用C\+\+93和纯原生JavaScript编写/, to: "采用C++93和TypeScript编写", kw: "NyaCodeOven" },
+  { n: "无JS版本不再沿用统一域名约定", f: "qunxing.md", find: /无JS版本的访问方式是在常规版本的域名上再加上 `nojs\.` 的前缀，例如 `aas/, to: "无JS版本改用另一个独立域名访问，例如 `aas", kw: "统一的域名约定" },
+  { n: "查表示例结论班级写错", f: "student_amount.md", find: /查找可得高一（68）班学生数量为298名/, to: "查找可得高二（56）班学生数量为298名", kw: "结论处却写作" },
+  { n: "查表示例毕业年份与年段不符", f: "student_amount.md", find: /高一（68）班，\*\*毕业年份\*\*为106年/, to: "高一（68）班，**毕业年份**为105年", kw: "毕业年份是" },
+  { n: "CONTRIBUTING 邮箱退回裸域名链接", f: "CONTRIBUTING.md", find: /\[pixeltenth9@gmail\.com\]\(mailto:pixeltenth9@gmail\.com\)/, to: "[pixeltenth9@gmail.com](pixeltenth9@gmail.com)", kw: "mailto" },
+  { n: "文档记录的指纹与公钥不符", f: "CONTRIBUTING.md", find: /6083E48526191A0AD8AD0F3C6BAFE14DB2693ABA/, to: "6083E48526191A0AD8AD0F3C6BAFE14DB2693ABB", kw: "指纹" },
+  { n: "CONTRIBUTING 丢失 Codeberg 入口", f: "CONTRIBUTING.md", find: /https:\/\/codeberg\.org\/MarchBeta2087\/qunxing-middle/, to: "https://codeberg.org/MarchBeta/qunxing-middle", kw: "Codeberg 镜像" },
+  { n: "README 漏索引 AI 辅助贡献政策", f: "README.md", find: /^- AI 辅助贡献政策：\[USE_OF_AI\.md\]\(USE_OF_AI\.md\)\r?\n/m, to: "", kw: "USE_OF_AI" },
+  { n: "公钥文件内容被改动", f: "MarchBeta2087_0x6BAFE14DB2693ABA_public.asc", find: /mDMEazi\+RBY/, to: "mDMEazj+RBY", kw: "指纹" },
+  { n: "历史发布说明标题版本写错", f: "docs/release-notes/v3.2.0.md", find: /^# v3\.2\.0（2026-12-30）/, to: "# v3.2.1（2026-12-30）", kw: "标题的版本" },
 ];
 
 const work = mkdtempSync(join(tmpdir(), "qunxing-selftest-"));
