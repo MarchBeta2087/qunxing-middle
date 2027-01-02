@@ -13,7 +13,7 @@
 //   4. 正文声明与表格推导值一致（总数、占比、极值班级、社团分裂数量、目录锚点、相对链接）
 //   5. 外校案例的统计口径、截止日期、关键事实与详细程度
 //   6. 许可证边界（CC0 与 tools/ 的 AGPL-3.0-or-later、AGPL 全文、SPDX 文件头）
-//   7. v3.3.1 故事集与主干道说明、v3.4.0 新生礼物/群星Laptop 配置、发放领取、入学教育与保修升级检查
+//   7. v3.3.1–v3.5.0 故事集与主干道说明、新生礼物/群星Laptop 配置、服务器 GNU Boot、发放领取、入学教育与保修升级、地级市映射表检查
 // 该脚本不修改任何文件，只报告问题。
 
 import { readFileSync, existsSync, readdirSync } from "node:fs";
@@ -151,11 +151,16 @@ const files = {
   student: "student_amount.md",
   provinces: "mapping/provinces.md",
   prefectures: "mapping/prefecture-level-37.md",
+  prefecture14: "mapping/prefecture-level-14.md",
+  prefecture33: "mapping/prefecture-level-33.md",
+  prefecture44: "mapping/prefecture-level-44.md",
+  prefecture52: "mapping/prefecture-level-52.md",
   changelog: "CHANGELOG.md",
   license: "LICENSE",
   toolsReadme: "tools/README.md",
-  releaseNotes: "docs/release-notes/v3.4.0.md",
-  releaseNotesPrev: "docs/release-notes/v3.3.1.md",
+  releaseNotes: "docs/release-notes/v3.5.0.md",
+  releaseNotesPrev: "docs/release-notes/v3.4.0.md",
+  releaseNotesPrev1: "docs/release-notes/v3.3.1.md",
   releaseNotesPrev2: "docs/release-notes/v3.3.0.md",
   releaseNotesPrev3: "docs/release-notes/v3.2.0.md",
   releaseNotesPrev4: "docs/release-notes/v3.1.0.md",
@@ -532,6 +537,68 @@ if (q) {
   } else warn(files.qunxing, "未找到教学楼数量与年段拆分的对应表述");
 }
 
+/* ------------- 3.1 地级行政区映射表（v3.5.0 新增四省） ------------- */
+
+const prefectureMaps = [
+  {
+    key: "prefectures", code: "37", province: "东溟省", realProvince: "山东省",
+    real: ["济南市", "青岛市", "淄博市", "枣庄市", "东营市", "烟台市", "潍坊市", "济宁市", "泰安市", "威海市", "日照市", "临沂市", "德州市", "聊城市", "滨州市", "菏泽市"],
+  },
+  {
+    key: "prefecture14", code: "14", province: "太恒省", realProvince: "山西省",
+    real: ["太原市", "大同市", "阳泉市", "长治市", "晋城市", "朔州市", "晋中市", "运城市", "忻州市", "临汾市", "吕梁市"],
+  },
+  {
+    key: "prefecture33", code: "33", province: "钱川省", realProvince: "浙江省",
+    real: ["杭州市", "宁波市", "温州市", "嘉兴市", "湖州市", "绍兴市", "金华市", "衢州市", "舟山市", "台州市", "丽水市"],
+  },
+  {
+    key: "prefecture44", code: "44", province: "南岭省", realProvince: "广东省",
+    real: ["广州市", "韶关市", "深圳市", "珠海市", "汕头市", "佛山市", "江门市", "湛江市", "茂名市", "肇庆市", "惠州市", "梅州市", "汕尾市", "河源市", "阳江市", "清远市", "东莞市", "中山市", "潮州市", "揭阳市", "云浮市"],
+  },
+  {
+    key: "prefecture52", code: "52", province: "千岭省", realProvince: "贵州省",
+    real: ["贵阳市", "六盘水市", "遵义市", "安顺市", "毕节市", "铜仁市", "黔西南布依族苗族自治州", "黔东南苗族侗族自治州", "黔南布依族苗族自治州"],
+  },
+];
+
+const mappedCities = new Map();
+for (const m of prefectureMaps) {
+  const f = src[m.key];
+  if (!f) continue;
+  if (f.rel !== `mapping/prefecture-level-${m.code}.md`) fail(f.rel, `映射表文件名应为 prefecture-level-${m.code}.md`);
+  const heading = `# 地级行政区映射表-${m.province}`;
+  if (!f.text.startsWith(`${heading}\n`)) fail(f.rel, `文件标题应为“${heading}”`);
+
+  const provRow = (src.provinces ? tablesOf(src.provinces.text)[0]?.body ?? [] : []).find((r) => r[0] === m.province);
+  if (!provRow || provRow[1] !== m.realProvince) fail(f.rel, `省级映射表应将${m.province}对应到${m.realProvince}`);
+  if (src.readme && !src.readme.text.includes(`](${f.rel})`)) fail(src.readme.rel, `README 文档索引缺少映射表 ${f.rel}`);
+
+  const tables = tablesOf(f.text);
+  if (tables.length !== 1) { fail(f.rel, `应恰好有 1 张映射表，实际找到 ${tables.length} 张`); continue; }
+  const t = tables[0];
+  if (!/^地级市(?:\/自治州)?$/.test(t.header[0] ?? "") || t.header[1] !== "现实世界对应") {
+    fail(f.rel, "表头应为“地级市”（或“地级市/自治州”）与“现实世界对应”");
+  }
+  const real = t.body.map((r) => r[1]);
+  if (real.length !== m.real.length || real.some((v, i) => v !== m.real[i])) {
+    fail(f.rel, `现实世界对应应按顺序为${m.realProvince}的地级行政区：${m.real.join("、")}`);
+  }
+  t.body.forEach((r, i) => {
+    if (!r[0] || !r[1]) { fail(f.rel, `第 ${i + 1} 行存在空单元格`); return; }
+    if (mappedCities.has(r[0])) fail(f.rel, `地级市名称“${r[0]}”与 ${mappedCities.get(r[0])} 重复`);
+    else mappedCities.set(r[0], f.rel);
+    if (r[1] !== m.real[i]) fail(f.rel, `第 ${i + 1} 行“${r[0]}”的现实世界对应应为“${m.real[i] ?? "（无）"}”，实际为“${r[1]}”`);
+  });
+}
+
+// 正文中出现的外省地级市必须能在对应映射表中查到。
+for (const [province, city] of [["太恒省", "芸川市"], ["南岭省", "三深市"], ["千岭省", "天同市"]]) {
+  if (q?.text.includes(`${province}${city}`) && !mappedCities.has(city)) {
+    fail(files.qunxing, `正文提到的${province}${city}未在对应地级市映射表中出现`);
+  }
+}
+
 /* ------------------ 4. 外校统计口径与案例（qunxing） ------------------ */
 
 if (q) {
@@ -706,13 +773,13 @@ for (const { rel, text } of Object.values(src)) {
   }
 }
 
-/* --------- 7. v3.3.1/v3.4.0 内容与版本一致性 --------- */
+/* --------- 7. v3.3.1–v3.5.0 内容与版本一致性 --------- */
 
 if (q) {
   const traffic = section(q.text, "交通");
   if (!traffic) fail(files.qunxing, "缺少“交通”章节");
   else {
-    const roads = ["勤思路", "爱文路", "尚武路", "致远路", "青柳路", "光明路", "科学路", "善学路", "丰盈路"];
+    const roads = ["勤思路", "爱文路", "尚武路", "致远路", "青柳路", "光明路", "科学路", "善学路", "丰饶路"];
     const mainRoads = `群中的内部主干道共九条：${roads.join("、")}`;
     if (!traffic.includes(mainRoads)) {
       fail(files.qunxing, `交通章节应写明“群中的内部主干道共九条”并依次列出：${roads.join("、")}`);
@@ -720,6 +787,15 @@ if (q) {
       for (const road of roads) {
         if (!new RegExp(`^- ${road}`, "m").test(traffic)) fail(files.qunxing, `交通章节缺少 ${road} 的说明`);
       }
+    }
+    if (traffic.includes("丰盈路")) fail(files.qunxing, "交通章节仍使用旧路名“丰盈路”，应统一为“丰饶路”");
+  }
+
+  const server = section(q.text, "服务器");
+  if (!server) fail(files.qunxing, "缺少“服务器”章节");
+  else {
+    for (const kw of ["GNU Boot", "GNU GPLv3+", "GNU GPLv2 Only", "BIOS/UEFI", "内核驱动"]) {
+      if (!server.includes(kw)) fail(files.qunxing, `服务器章节缺少“${kw}”的固件或驱动许可说明`);
     }
   }
 
@@ -799,6 +875,9 @@ if (q) {
   else {
     if (!laptop.includes("FreedomNyaComputer")) fail(files.qunxing, "群星Laptop 章节未写明定制厂商 FreedomNyaComputer");
     if (!laptop.includes("模块化设计")) fail(files.qunxing, "群星Laptop 章节未写明模块化设计");
+    for (const kw of ["GNU Boot", "GNU GPLv3+", "GNU GPLv2 Only", "内核驱动"]) {
+      if (!laptop.includes(kw)) fail(files.qunxing, `群星Laptop 章节缺少“${kw}”的固件或驱动许可说明`);
+    }
     const generations = [
       { name: "第一代", years: "98年、99年、100年", cpu: "HyperArc A1600", ram: "64GB", ssd: "2TB", battery: "99.9Wh" },
       { name: "第二代", years: "101年、102年、103年", cpu: "SeeMoo 2F1000", ram: "96GB", ssd: "4TB", battery: "99.9Wh" },
@@ -806,7 +885,9 @@ if (q) {
     for (const g of generations) {
       const sub = section(laptop, g.name);
       if (!sub) { fail(files.qunxing, `群星Laptop 章节缺少“${g.name}”子节`); continue; }
-      if (!sub.includes(g.years)) fail(files.qunxing, `群星Laptop ${g.name} 未写明对应年份“${g.years}”`);
+      const cohort = `${g.years}入学或转入群星中学的学生`;
+      if (!sub.includes(cohort)) fail(files.qunxing, `群星Laptop ${g.name} 未写明发放对象“${cohort}”`);
+      if (!sub.includes(`${g.name}“群星Laptop”`)) fail(files.qunxing, `群星Laptop ${g.name} 未写明这是${g.name}“群星Laptop”`);
       for (const [label, value] of [["处理器", g.cpu], ["内存", g.ram], ["存储", g.ssd], ["电池", g.battery]]) {
         if (!sub.includes(value)) fail(files.qunxing, `群星Laptop ${g.name} 未包含${label}“${value}”`);
       }

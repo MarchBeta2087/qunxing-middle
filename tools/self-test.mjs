@@ -27,7 +27,11 @@ const DOCS = [
   "student_amount.md",
   "CHANGELOG.md",
   "mapping/provinces.md",
+  "mapping/prefecture-level-14.md",
+  "mapping/prefecture-level-33.md",
   "mapping/prefecture-level-37.md",
+  "mapping/prefecture-level-44.md",
+  "mapping/prefecture-level-52.md",
   "LICENSE",
   "tools/README.md",
   "tools/LICENSE",
@@ -38,6 +42,7 @@ const DOCS = [
   "docs/release-notes/v3.3.0.md",
   "docs/release-notes/v3.3.1.md",
   "docs/release-notes/v3.4.0.md",
+  "docs/release-notes/v3.5.0.md",
 ];
 
 /** 每类植入错误：find 命中数必须 ≥1，否则视为用例失效 */
@@ -78,14 +83,14 @@ const CASES = [
   { n: "README Q7 故事集链接写错", f: "README.md", find: /https:\/\/github\.com\/MarchBeta2087\/qunxing-stories/, to: "https://github.com/MarchBeta2087/qunxing-story", kw: "README Q7" },
   { n: "README Q7 漏列投稿许可证", f: "README.md", find: /CC0、CC BY 4\.0 或 CC BY-SA 4\.0 许可证/, to: "CC0 或 CC BY 4.0 许可证", kw: "README Q7" },
   { n: "九条主干道退回笼统道路表述", f: "qunxing.md", find: /群中的内部主干道共九条/, to: "群中的内部道路共九条", kw: "内部主干道" },
-  { n: "README 索引未跟进当前版本", f: "README.md", find: /\[v3\.4\.0\]\(docs\/release-notes\/v3\.4\.0\.md\)/, to: "[v3.3.1](docs/release-notes/v3.3.1.md)", kw: "README 文档索引" },
-  { n: "CHANGELOG 缺当前版本条目", f: "CHANGELOG.md", find: /^## \[v3\.4\.0\] - 2027-01-02\r?\n/m, to: "", kw: "CHANGELOG 缺少当前版本" },
-  { n: "当前发布说明标题日期错误", f: "docs/release-notes/v3.4.0.md", find: /^# v3\.4\.0（2027-01-02）/, to: "# v3.4.0（2027-01-01）", kw: "发布说明标题" },
-  { n: "v3.4.0 发布说明链接失效", f: "docs/release-notes/v3.4.0.md", find: /\(\.\.\/\.\.\/CHANGELOG\.md\)/, to: "(../../CHANGELOG-typo.md)", kw: "不存在" },
+  { n: "README 索引未跟进当前版本", f: "README.md", find: /\[v3\.5\.0\]\(docs\/release-notes\/v3\.5\.0\.md\)/, to: "[v3.4.0](docs/release-notes/v3.4.0.md)", kw: "README 文档索引" },
+  { n: "CHANGELOG 缺当前版本条目", f: "CHANGELOG.md", find: /^## \[v3\.5\.0\] - 2027-01-02\r?\n/m, to: "", kw: "CHANGELOG 缺少当前版本" },
+  { n: "当前发布说明标题日期错误", f: "docs/release-notes/v3.5.0.md", find: /^# v3\.5\.0（2027-01-02）/, to: "# v3.5.0（2027-01-01）", kw: "发布说明标题" },
+  { n: "v3.5.0 发布说明链接失效", f: "docs/release-notes/v3.5.0.md", find: /\(\.\.\/\.\.\/CHANGELOG\.md\)/, to: "(../../CHANGELOG-typo.md)", kw: "不存在" },
   { n: "群星Laptop 目录锚点大小写不符", f: "qunxing.md", find: /\[群星Laptop\]\(#群星laptop\)/, to: "[群星Laptop](#群星Laptop)", kw: "目录锚点" },
   { n: "新生礼物漏列学生卡", f: "qunxing.md", find: /^- 学生卡一张$/m, to: "- 校园卡一张", kw: "新生礼物" },
   { n: "新生礼物使用录取通知书", f: "qunxing.md", find: /^- 入学通知书两份/m, to: "- 录取通知书两份", kw: "入学通知书" },
-  { n: "群星Laptop 代际年份写错", f: "qunxing.md", find: /98年、99年、100年的“群星Laptop”为第一代/, to: "101年、102年、103年的“群星Laptop”为第一代", kw: "第一代" },
+  { n: "群星Laptop 代际年份写错", f: "qunxing.md", find: /98年、99年、100年入学或转入群星中学的学生/, to: "101年、102年、103年入学或转入群星中学的学生", kw: "第一代" },
   { n: "硬件列表改用半角标点", f: "qunxing.md", find: /^- CPU：HyperArc A1600，RISC-V，40C56T（16P\+24E），3\.70 GHz$/m, to: "- CPU: HyperArc A1600, RISC-V, 40C56T(16P+24E), 3.70 GHz", kw: "中文冒号" },
   { n: "新生礼盒缺少校徽元素", f: "qunxing.md", find: /盒面印有三个同心圆与蓝色四芒星组成的校徽/, to: "盒面印有校徽", kw: "新生礼物" },
   { n: "发放领取缺少邮寄说明", f: "qunxing.md", find: /可向学校申请邮寄/, to: "可向学校提出申请", kw: "申请邮寄" },
@@ -99,6 +104,13 @@ const CASES = [
   { n: "tools/README 丢失大段复制边界", f: "tools/README.md", find: /大段复制/g, to: "大量复制", kw: "大段复制" },
   { n: "tools 源码 SPDX 被改", f: "tools/check-consistency.mjs", find: /SPDX-License-Identifier: AGPL-3\.0-or-later/, to: "SPDX-License-Identifier: MIT", kw: "SPDX-License-Identifier" },
   { n: "tools 的 AGPL 全文被替换", f: "tools/LICENSE", find: /13\. Remote Network Interaction/, to: "13. Remote Network", kw: "13. Remote Network Interaction" },
+  { n: "主干道名称回退为旧名", f: "qunxing.md", find: /丰饶路/g, to: "丰盈路", kw: "丰饶路" },
+  { n: "服务器缺少 GNU Boot 说明", f: "qunxing.md", find: /这些服务器使用 GNU Boot/, to: "这些服务器使用专有启动固件", kw: "GNU Boot" },
+  { n: "群星Laptop 缺少 GPLv2 Only 说明", f: "qunxing.md", find: /所有内核驱动均为 GNU GPLv2 Only 许可的自由软件/, to: "所有内核驱动均为专有软件", kw: "GNU GPLv2 Only" },
+  { n: "新增映射表标题省名写错", f: "mapping/prefecture-level-33.md", find: /^# 地级行政区映射表-钱川省/m, to: "# 地级行政区映射表-钱江省", kw: "文件标题" },
+  { n: "新增映射表现实对应写错", f: "mapping/prefecture-level-44.md", find: /\| 三深市 \| 深圳市 \|/, to: "| 三深市 | 广州市 |", kw: "现实世界对应" },
+  { n: "新增映射表虚构市名写错", f: "mapping/prefecture-level-14.md", find: /\| 芸川市 \| 运城市 \|/, to: "| 云川市 | 运城市 |", kw: "芸川市" },
+  { n: "README 漏索引新增映射表", f: "README.md", find: /^- 太恒省地级市映射表：.*\r?\n/m, to: "", kw: "README 文档索引" },
 ];
 
 const work = mkdtempSync(join(tmpdir(), "qunxing-selftest-"));
